@@ -82,7 +82,7 @@ Each release is built from the tagged source by GitHub Actions, with a checksum 
 sha256sum -c SHA256SUMS.txt
 
 # The file was built by this repository's release workflow (needs the GitHub CLI)
-gh attestation verify log-pseudonymizer.html --repo YOUR-USERNAME/log-pseudonymizer
+gh attestation verify log-pseudonymizer.html --repo H4xor-hash/log-pseudonymizer
 ```
 
 On Windows, `Get-FileHash log-pseudonymizer.html` shows the SHA-256 to compare.
