@@ -1,0 +1,53 @@
+{
+  "events": [
+    {
+      "labels": [],
+      "timestamp": 1772438292000,
+      "sequence_number": 4100,
+      "log_id": "7c1f0b2a-4d5e-4f60-8a9b-0c1d2e3f4a5b",
+      "message": "{\"timestamp\":\"2026-03-02T07:58:12.000Z\",\"source_ip\":\"186.38.107.80\",\"account\":\"t.ondraso@orvanta-labs.example\",\"authentication_target\":\"vpn.orvanta-labs.example\",\"result\":\"SUCCESS\",\"assigned_ip\":\"10.47.200.14\",\"geoip_city\":\"Lakeside\",\"geoip_country_code\":\"CH\",\"geoip_organization\":\"Example Telecom\"}"
+    },
+    {
+      "labels": [],
+      "timestamp": 1772439242123,
+      "sequence_number": 4101,
+      "log_id": "7c1f0b2a-4d5e-4f60-8a9b-0c1d2e3f4a5b",
+      "message": "{\"timestamp\":\"2026-03-02T08:14:02.123Z\",\"destination_account\":\"adminstrator\",\"destination_domain\":\"ORV\",\"destination_asset\":\"dc01.orv.orvanta-labs.example\",\"destination_asset_address\":\"10.47.5.10\",\"source_asset_address\":\"152.78.124.121\",\"service\":\"NTLM\",\"result\":\"FAILED_BAD_LOGIN\"}"
+    },
+    {
+      "labels": [],
+      "timestamp": 1772439340001,
+      "sequence_number": 4102,
+      "log_id": "7c1f0b2a-4d5e-4f60-8a9b-0c1d2e3f4a5b",
+      "message": "{\"timestamp\":\"2026-03-02T08:15:40.001Z\",\"destination_account\":\"r.velnik\",\"destination_account_sid\":\"S-1-5-21-3920571846-1187402953-2675139024-1104\",\"destination_domain\":\"ORV\",\"destination_asset\":\"lt-rvelnik.orv.orvanta-labs.example\",\"destination_asset_address\":\"10.47.8.55\",\"source_asset_address\":\"10.47.8.55\",\"service\":\"winlogon\",\"logon_type\":\"INTERACTIVE\",\"result\":\"SUCCESS\",\"r7_context\":{\"destination_user\":{\"name\":\"Rina Velnik\",\"rrn\":\"rrn:uba:eu:b7e04c91-2d6a-4f35-8c1e-9a0f3d72e5b4:user:7Q2XK1M9ZP\"}},\"source_data\":\"An account was successfully logged on.\\r\\n\\r\\nNew Logon:\\r\\n\\tSecurity ID:\\t\\tS-1-5-21-3920571846-1187402953-2675139024-1104\\r\\n\\tAccount Name:\\t\\tr.velnik\\r\\n\\tAccount Domain:\\t\\tORV\\r\\n\\r\\nNetwork Information:\\r\\n\\tWorkstation Name:\\tLT-RVELNIK\\r\\n\\tSource Network Address:\\t10.47.8.55\"}"
+    },
+    {
+      "labels": [],
+      "timestamp": 1772439600000,
+      "sequence_number": 4103,
+      "log_id": "7c1f0b2a-4d5e-4f60-8a9b-0c1d2e3f4a5b",
+      "message": "{\"timestamp\":\"2026-03-02T08:20:00.000Z\",\"hostname\":\"LT-RVELNIK\",\"asset\":\"lt-rvelnik.orv.orvanta-labs.example\",\"process\":{\"name\":\"powershell.exe\",\"exe_path\":\"C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe\",\"cmd_line\":\"powershell.exe -NoProfile -enc bgBlAHQAIAB1AHMAZQByACAAcgAuAHYAZQBsAG4AaQBrACAALwBkAG8AbQBhAGkAbgA7ACAARwBlAHQALQBDAGgAaQBsAGQASQB0AGUAbQAgAFwAXABmAHMAMAAxAFwAaAByACQAIAAtAFIAZQBjAHUAcgBzAGUA\",\"username\":\"ORV\\\\r.velnik\"},\"parent_process\":{\"name\":\"explorer.exe\",\"exe_path\":\"C:\\\\Windows\\\\explorer.exe\",\"username\":\"ORV\\\\r.velnik\"}}"
+    },
+    {
+      "labels": [],
+      "timestamp": 1772439663000,
+      "sequence_number": 4104,
+      "log_id": "7c1f0b2a-4d5e-4f60-8a9b-0c1d2e3f4a5b",
+      "message": "{\"timestamp\":\"2026-03-02T08:21:03.000Z\",\"query\":\"update-check.evil-cdn.example\",\"top_private_domain\":\"evil-cdn.example\",\"source_address\":\"10.47.8.55\",\"asset\":\"lt-rvelnik.orv.orvanta-labs.example\",\"user\":\"r.velnik\"}"
+    },
+    {
+      "labels": [],
+      "timestamp": 1772440304000,
+      "sequence_number": 4105,
+      "log_id": "7c1f0b2a-4d5e-4f60-8a9b-0c1d2e3f4a5b",
+      "message": "{\"timestamp\":\"2026-03-02T08:31:44.000Z\",\"hostname\":\"SRV-BKP01\",\"asset\":\"srv-bkp01.orv.orvanta-labs.example\",\"process\":{\"name\":\"net.exe\",\"exe_path\":\"C:\\\\Windows\\\\System32\\\\net.exe\",\"cmd_line\":\"net use \\\\\\\\fs01\\\\finance$ Winter2026! /user:ORV\\\\svc-backup\",\"username\":\"ORV\\\\svc-backup\",\"working_dir\":\"C:\\\\Users\\\\svc-backup\\\\Documents\"}}"
+    },
+    {
+      "labels": [],
+      "timestamp": 1772442130000,
+      "sequence_number": 4106,
+      "log_id": "7c1f0b2a-4d5e-4f60-8a9b-0c1d2e3f4a5b",
+      "message": "{\"timestamp\":\"2026-03-02T09:02:10.000Z\",\"source_account\":\"adm-pkorvel\",\"source_domain\":\"ORV\",\"destination_asset\":\"dc01.orv.orvanta-labs.example\",\"event_code\":4728,\"source_data\":\"A member was added to a security-enabled global group.\\r\\n\\r\\nSubject:\\r\\n\\tAccount Name:\\t\\tadm-pkorvel\\r\\n\\tAccount Domain:\\t\\tORV\\r\\n\\r\\nMember:\\r\\n\\tSecurity ID:\\t\\tS-1-5-21-3920571846-1187402953-2675139024-1104\\r\\n\\tAccount Name:\\t\\tCN=Rina Velnik,OU=Finance,OU=Lakeside,DC=orv,DC=orvanta-labs,DC=example\\r\\n\\r\\nGroup:\\r\\n\\tGroup Name:\\t\\tDomain Admins\\r\\n\\tGroup Domain:\\t\\tORV\"}"
+    }
+  ]
+}

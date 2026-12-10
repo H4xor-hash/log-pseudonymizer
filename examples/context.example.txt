@@ -1,0 +1,9 @@
+# Optional context for the AI. One line per entity:  real value = description
+# Lines starting with # are ignored. Replace the examples with your own.
+# Describe the ROLE, not details that identify the client (no city, company or person names).
+dc01 = Primary domain controller, Tier 0
+fs01 = File server with HR and payroll shares
+adm-pkorvel = Domain admin of the IT team
+b.zantor = Regular employee, no admin rights, works remotely
+10.47.5.0/24 = Server VLAN
+10.47.3.0/24 = Client VLAN, main office

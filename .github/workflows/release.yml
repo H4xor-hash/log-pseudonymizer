@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write       # create the release
+  id-token: write       # sign the build provenance
+  attestations: write   # store the attestation
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the page from the tagged source
+        run: node build.js
+
+      - name: The tag must match the version in package.json
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"
+            exit 1
+          fi
+
+      - name: Engine tests
+        run: node tests/test.js
+
+      - name: Prepare the release files
+        run: |
+          mkdir release
+          cp index.html release/log-pseudonymizer.html
+          cd release
+          sha256sum log-pseudonymizer.html > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: release/log-pseudonymizer.html
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          HASH="$(cut -d' ' -f1 release/SHA256SUMS.txt)"
+          cat > notes.md <<NOTES
+          Download **log-pseudonymizer.html** and open it in your browser. It works offline and needs no install.
+
+          SHA-256: \`$HASH\`
+
+          Check your copy:
+          \`\`\`
+          sha256sum -c SHA256SUMS.txt
+          gh attestation verify log-pseudonymizer.html --repo $GITHUB_REPOSITORY
+          \`\`\`
+
+          See CHANGELOG.md for what changed.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" release/log-pseudonymizer.html release/SHA256SUMS.txt \
+            --title "Log Pseudonymizer $GITHUB_REF_NAME" --notes-file notes.md

@@ -1,0 +1,3351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- This page is not allowed to contact any server: no connections, no remote scripts, images or fonts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Replace names, computers and addresses in SIEM logs with consistent stand-ins before you share them or paste them into an AI chat. Runs offline in your browser.">
+<title>Log Pseudonymizer</title>
+<style>
+:root {
+  --paper: #F1F3F6;
+  --sheet: #FFFFFF;
+  --ink: #141C24;
+  --ink-2: #55626F;
+  --rule: #D6DCE2;
+  --rule-strong: #AEB8C2;
+  --hl: #FFE45C;
+  --on-hl: #141C24;
+  --wash: #D3EAF6;
+  --bar: #141C24;
+  --on-bar: #FFFFFF;
+  --ok: #17703F;
+  --warn: #9A5800;
+  --bad: #B3261E;
+  --focus: #1456D8;
+  --font-display: "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-data: "Cascadia Mono", "SF Mono", ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+  --r-surface: 10px;
+  --r-ctl: 6px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0F151B;
+    --sheet: #18212A;
+    --ink: #E7ECF1;
+    --ink-2: #9CAAB7;
+    --rule: #2D3945;
+    --rule-strong: #4A5866;
+    --wash: #1B4A61;
+    --bar: #000000;
+    --ok: #5CC792;
+    --warn: #F0B45A;
+    --bad: #FF8A80;
+    --focus: #8AB8FF;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--font-body); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+p { margin: 0 0 10px; }
+code { font-family: var(--font-data); font-size: .92em; }
+.surface { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-surface); }
+
+/* ---------- app bar ---------- */
+.appbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
+  padding: 12px 28px; background: var(--sheet); border-bottom: 1px solid var(--rule);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.mark { width: 28px; height: 28px; color: var(--ink); }
+.mark-hl { fill: var(--hl); }
+.brand-name { font: 600 20px/1 var(--font-display); letter-spacing: -0.005em; }
+.modes { display: inline-flex; gap: 2px; padding: 3px; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; }
+.modes button { border: 0; background: none; padding: 7px 15px; border-radius: 6px; font-weight: 600; color: var(--ink-2); }
+.modes button:hover { color: var(--ink); }
+.modes button[aria-selected="true"] { background: var(--sheet); color: var(--ink); box-shadow: 0 0 0 1px var(--rule); }
+.offline { margin: 0 0 0 auto; display: flex; align-items: center; gap: 8px; color: var(--ok); font-size: 13.5px; font-weight: 600; }
+.offline svg { width: 18px; height: 18px; flex: none; }
+
+/* ---------- layout ---------- */
+.workspace { display: grid; grid-template-columns: 252px minmax(0, 1fr); max-width: 1340px; margin: 0 auto; }
+.rail { position: sticky; top: 0; align-self: start; padding: 30px 18px 30px 26px; }
+.stepper { list-style: none; margin: 0; padding: 0; }
+.stepper li { position: relative; }
+.stepper li + li::before { content: ""; position: absolute; left: 24px; top: -8px; height: 12px; border-left: 1.5px solid var(--rule); }
+.stepper button {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%;
+  border: 0; background: none; text-align: left; padding: 10px 10px; margin: 4px 0; border-radius: 8px; color: var(--ink-2);
+}
+.stepper button:not(:disabled):hover { background: rgba(127, 140, 153, .12); color: var(--ink); }
+.stepper .num {
+  width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--rule-strong);
+  display: grid; place-items: center; font: 600 14px/1 var(--font-display); background: var(--paper);
+}
+.stepper b { display: block; font-weight: 600; line-height: 1.3; margin-top: 3px; }
+.stepper small { display: block; font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; line-height: 1.35; margin-top: 2px; }
+.stepper button.done .num { background: var(--hl); border-color: var(--hl); color: var(--on-hl); }
+.stepper button[aria-current="step"] { background: var(--sheet); color: var(--ink); box-shadow: 0 0 0 1px var(--rule); }
+.stepper button[aria-current="step"] .num { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
+.stepper button:disabled { cursor: default; opacity: .5; }
+.stepper button.stale small { color: var(--warn); font-weight: 600; }
+.rail-note { margin: 22px 10px 0; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+
+.stage { min-width: 0; padding: 34px 36px 90px 30px; }
+.step-head { max-width: 76ch; margin-bottom: 24px; }
+.step-count { margin: 0 0 6px; font-size: 13px; color: var(--ink-2); }
+.step-head h1 { font: 600 31px/1.15 var(--font-display); letter-spacing: -0.01em; margin: 0 0 10px; }
+.lead { font-size: 16px; line-height: 1.55; margin: 0; }
+.step-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--rule); }
+
+/* ---------- buttons ---------- */
+.btn {
+  border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink);
+  padding: 8px 16px; border-radius: var(--r-ctl); font-weight: 600; line-height: 1.3; white-space: nowrap;
+}
+.btn:hover { border-color: var(--ink); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
+.btn.go { background: var(--hl); border-color: var(--on-hl); color: var(--on-hl); font-size: 16px; padding: 11px 22px; }
+@media (prefers-color-scheme: dark) { .btn.go { border-color: var(--hl); } }
+.btn.small { padding: 5px 11px; font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.linkbtn { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; text-align: left; font-weight: inherit; }
+.linkbtn:hover { color: var(--focus); }
+
+/* ---------- step 1 ---------- */
+.demo { margin: 0 0 18px; padding: 16px 20px; font: 400 clamp(12.5px, 1.4vw, 15.5px)/2 var(--font-data); }
+.demo-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); align-items: baseline; }
+.demo-row .lab { font: 12.5px/1 var(--font-body); color: var(--ink-2); }
+.demo-row code { font-size: 1em; overflow-wrap: anywhere; }
+.demo mark {
+  color: inherit; padding: 2px 5px; border-radius: 3px; white-space: nowrap;
+  background: linear-gradient(var(--hl), var(--hl)) no-repeat left center / 0% 100%;
+  animation: sweep .45s cubic-bezier(.3, .7, .3, 1) .25s forwards;
+}
+.demo .after mark { animation-delay: .8s; }
+@keyframes sweep { to { background-size: 100% 100%; color: var(--on-hl); } }
+@media (prefers-reduced-motion: reduce) {
+  .demo mark { animation: none; background-size: 100% 100%; color: var(--on-hl); }
+}
+.drop {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px;
+  padding: 26px 26px; border: 2px dashed var(--rule-strong); border-radius: var(--r-surface); background: var(--sheet);
+}
+.drop-icon { width: 40px; height: 40px; color: var(--ink-2); }
+.drop-title { font: 600 18px/1.3 var(--font-display); margin: 0 0 4px; }
+.drop-sub { margin: 0; font-size: 13.5px; color: var(--ink-2); max-width: 60ch; }
+.drop.over { border-color: var(--ink); background: var(--hl); color: var(--on-hl); }
+.drop.over .drop-sub, .drop.over .drop-icon { color: var(--on-hl); }
+.side-actions { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 14px; }
+.fileinfo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; padding: 14px 18px; }
+.fileinfo .name { font: 600 15px/1.4 var(--font-data); overflow-wrap: anywhere; margin-right: 10px; }
+.fileinfo .facts { color: var(--ink-2); }
+.how { list-style: none; counter-reset: how; margin: 34px 0 0; padding: 22px 0 0; border-top: 1px solid var(--rule);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.how li { counter-increment: how; position: relative; padding-left: 38px; font-size: 14px; color: var(--ink-2); }
+.how li::before {
+  content: counter(how); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%;
+  border: 1.5px solid var(--rule-strong); display: grid; place-items: center; font: 600 13px/1 var(--font-display); color: var(--ink);
+}
+.how b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
+.note { margin: 12px 0 0; padding: 11px 16px; background: var(--sheet); border: 1px solid var(--rule); border-left: 5px solid var(--ink-2); border-radius: var(--r-ctl); max-width: 88ch; }
+.note.ok { border-left-color: var(--ok); }
+.note.warn { border-left-color: var(--warn); }
+.note.bad { border-left-color: var(--bad); }
+.note p:last-child, .note ul:last-child { margin-bottom: 0; }
+.note ul { margin: 6px 0 0; padding-left: 18px; }
+.note li { margin: 4px 0; }
+.busy { margin: 12px 0 0; color: var(--ink-2); }
+
+/* ---------- the four actions ---------- */
+.m { padding: 1px 7px; border-radius: 3px; font-weight: 600; font-size: 13.5px; }
+.m-swap { background: var(--hl); color: var(--on-hl); }
+.m-clean { background: var(--wash); }
+.m-keep { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.m-remove { background: var(--bar); color: var(--on-bar); text-decoration: line-through; }
+@media (prefers-color-scheme: dark) { .m-remove, tr.act-remove .path, pre del { box-shadow: 0 0 0 1px #5A6876; } }
+.legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 24px; margin: 0 0 18px; }
+.legend > div { display: flex; gap: 10px; align-items: baseline; }
+.legend dt { flex: none; }
+.legend dd { margin: 0; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+
+/* ---------- field table ---------- */
+.toolbar {
+  position: sticky; top: 0; z-index: 3; background: var(--paper);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 0;
+}
+.search { flex: 1 1 220px; max-width: 300px; padding: 7px 11px; border: 1px solid var(--rule-strong); border-radius: var(--r-ctl); background: var(--sheet); }
+.filters { display: flex; flex-wrap: wrap; }
+.filters button { border: 0; border-bottom: 2.5px solid transparent; background: none; padding: 6px 10px; color: var(--ink-2); }
+.filters button[aria-pressed="true"] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+.filters .n { font-variant-numeric: tabular-nums; font-weight: 400; color: var(--ink-2); margin-left: 5px; }
+.bulk { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--ink-2); padding: 10px 14px; border-bottom: 1px solid var(--rule-strong); white-space: nowrap; }
+td { padding: 11px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+#fields-table { min-width: 860px; table-layout: fixed; }
+#fields-table .c-field { width: 31%; }
+#fields-table .c-samples { width: 27%; }
+#fields-table .c-seen { width: 12%; }
+#fields-table .c-action { width: 30%; }
+.path { font: 13.5px/1.55 var(--font-data); overflow-wrap: anywhere; padding: 2px 6px; margin-left: -6px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+tr.act-swap .path { background: var(--hl); color: var(--on-hl); }
+tr.act-clean .path { background: var(--wash); }
+tr.act-remove .path { background: var(--bar); color: var(--on-bar); text-decoration: line-through; }
+.why { display: block; font-size: 12.5px; color: var(--ink-2); margin-top: 4px; }
+td.c-samples { font: 12.5px/1.6 var(--font-data); color: var(--ink-2); }
+td.c-samples div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td.c-seen { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+td.c-action { white-space: nowrap; }
+.seg { display: inline-flex; vertical-align: middle; }
+.seg button { border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink-2); padding: 4px 10px; font-size: 13px; margin-left: -1px; }
+.seg button:first-child { margin-left: 0; border-radius: var(--r-ctl) 0 0 var(--r-ctl); }
+.seg button:last-child { border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
+.seg button[aria-pressed="true"] { position: relative; z-index: 1; border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.seg button[data-act="swap"][aria-pressed="true"] { background: var(--hl); color: var(--on-hl); border-color: var(--on-hl); }
+.seg button[data-act="clean"][aria-pressed="true"] { background: var(--wash); }
+.seg button[data-act="remove"][aria-pressed="true"] { background: var(--bar); color: var(--on-bar); }
+.seg button:disabled { opacity: .35; cursor: not-allowed; }
+.kind { display: block; margin-top: 6px; max-width: 100%; font-size: 13px; padding: 3px 6px; border: 1px solid var(--rule-strong); border-radius: var(--r-ctl); background: var(--sheet); }
+tr:not(.act-swap) .kind { display: none; }
+.more { padding: 14px; text-align: center; }
+.empty { padding: 22px 14px; color: var(--ink-2); }
+
+/* ---------- step 3: settings ---------- */
+.setting { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px 40px; padding: 24px 0; border-top: 1px solid var(--rule); }
+.setting:first-child { border-top: 0; padding-top: 4px; }
+.setting-info h2 { font: 600 18px/1.25 var(--font-display); margin: 0 0 6px; }
+.setting-info p { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+.setting-ctl { min-width: 0; max-width: 680px; }
+details.setting > summary { display: block; list-style: none; cursor: pointer; grid-column: 1; text-align: left; }
+details.setting > summary::-webkit-details-marker { display: none; }
+details.setting > summary h2::after { content: " +"; color: var(--ink-2); font-weight: 400; }
+details.setting[open] > summary h2::after { content: " \2212"; }
+details.setting > summary:hover h2 { text-decoration: underline; text-underline-offset: 3px; }
+.flabel { display: block; font-weight: 600; margin: 16px 0 6px; }
+.setting-ctl > .flabel:first-child, .setting-ctl > .opt:first-child { margin-top: 0; }
+.optional { font-weight: 400; color: var(--ink-2); font-size: 13px; margin-left: 4px; }
+.opt { display: flex; gap: 9px; align-items: baseline; margin: 7px 0; }
+.opt input { flex: none; margin: 0; position: relative; top: 2px; accent-color: var(--ink); }
+.opt b { font-weight: 600; }
+.opt.sep { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--rule); }
+.opt input:disabled + span { opacity: .5; }
+.inline-opts { display: flex; flex-wrap: wrap; gap: 0 22px; }
+textarea {
+  display: block; width: 100%; min-height: 104px; resize: vertical; padding: 9px 11px;
+  font: 13px/1.5 var(--font-data); border: 1px solid var(--rule-strong); border-radius: var(--r-ctl); background: var(--sheet);
+}
+textarea.short { min-height: 62px; }
+textarea:focus, .search:focus { border-color: var(--ink); }
+.hint { color: var(--ink-2); font-size: 13px; margin: 6px 0 0; max-width: 70ch; }
+.runbar {
+  position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  margin-top: 8px; padding: 14px 0; background: var(--paper); border-top: 1px solid var(--rule);
+}
+.runbar-main { display: flex; align-items: center; gap: 16px; }
+.progress { width: 220px; height: 8px; border-radius: 4px; background: var(--rule); overflow: hidden; }
+.progress > div { height: 100%; width: 0%; background: var(--ink); }
+#run-status { color: var(--ink-2); font-size: 13.5px; }
+
+/* ---------- step 4: results ---------- */
+.files { margin-top: 18px; }
+.file-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 22px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--rule); }
+.file-row:first-child { border-top: 0; }
+.file-row b { font-weight: 600; font-size: 15.5px; }
+.file-row p { margin: 3px 0 0; font-size: 13.5px; color: var(--ink-2); max-width: 64ch; }
+.file-act { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--warn); border: 1px solid currentColor; vertical-align: 1px; }
+.ai-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 26px; align-items: center; margin-top: 16px; padding: 18px 20px; border-left: 5px solid var(--hl); }
+.ai-box h2 { font: 600 18px/1.25 var(--font-display); margin: 0 0 4px; }
+.ai-box p { margin: 0; font-size: 14px; color: var(--ink-2); max-width: 70ch; }
+.ai-act { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.ai-act .hint { margin: 0; text-align: right; }
+.tabs { display: flex; gap: 2px; margin: 30px 0 0; border-bottom: 1px solid var(--rule-strong); }
+.tabs button { border: 1px solid transparent; border-bottom: 0; background: none; padding: 9px 16px; margin-bottom: -1px; color: var(--ink-2); border-radius: var(--r-ctl) var(--r-ctl) 0 0; }
+.tabs button[aria-selected="true"] { border-color: var(--rule-strong); background: var(--sheet); color: var(--ink); font-weight: 600; }
+.panel { background: var(--sheet); border: 1px solid var(--rule-strong); border-top: 0; padding: 16px; border-radius: 0 0 var(--r-surface) var(--r-surface); }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; color: var(--ink-2); font-size: 13px; }
+.panel-head .search { flex: 0 1 300px; }
+#swap-table td { font: 13px/1.5 var(--font-data); overflow-wrap: anywhere; padding: 6px 14px; }
+#swap-table td.t, #swap-table td.n { font-family: var(--font-body); color: var(--ink-2); white-space: nowrap; }
+#swap-table td.n, #swap-table th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.sides h3 { font: 600 13px/1 var(--font-body); color: var(--ink-2); margin: 0 0 8px; }
+pre { margin: 0; font: 12.5px/1.65 var(--font-data); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 560px; overflow: auto; }
+pre mark { background: var(--hl); color: var(--on-hl); padding: 1px 3px; border-radius: 2px; }
+pre del { background: var(--bar); color: var(--on-bar); padding: 1px 3px; border-radius: 2px; }
+.stale #check, .stale .files, .stale .ai-box, .stale .tabs, .stale .panel, .stale .lead { opacity: .35; pointer-events: none; }
+.limits { margin-top: 24px; max-width: 80ch; font-size: 13.5px; color: var(--ink-2); }
+#check .note { max-width: none; }
+
+/* ---------- put real names back ---------- */
+.rev { max-width: 1340px; margin: 0 auto; padding: 34px 28px 90px; }
+.rev-list { margin-bottom: 18px; }
+.rev-list .name { font: 600 14.5px/1.4 var(--font-data); margin-right: 10px; overflow-wrap: anywhere; }
+.rev-list .facts { color: var(--ink-2); }
+.rev-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.rev-col { min-width: 0; display: flex; flex-direction: column; }
+.rev-col-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; margin-bottom: 8px; }
+.rev-col-head h2 { font: 600 18px/1.25 var(--font-display); margin: 0; }
+textarea.big { flex: 1; min-height: 440px; font: 14px/1.6 var(--font-body); padding: 14px 16px; border-radius: var(--r-surface); }
+textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color: var(--on-hl); }
+.rev-out { flex: 1; min-height: 440px; padding: 14px 16px; display: flex; flex-direction: column; }
+.rev-summary { color: var(--ink-2); font-size: 13.5px; margin: 0 0 10px; }
+.rev-out .note { margin: 0 0 12px; }
+#rev-output { flex: 1; max-height: 640px; font: 14px/1.6 var(--font-body); }
+#rev-output mark { background: var(--hl); color: var(--on-hl); padding: 0 1px; border-radius: 2px; }
+.rev-hint { margin-top: 10px; }
+#ctx-pre { max-height: 620px; font-size: 13px; }
+
+/* ---------- footer ---------- */
+.foot { max-width: 1340px; margin: 0 auto; padding: 22px 28px 40px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--ink-2); }
+.foot p { margin: 0 0 4px; }
+.foot b { color: var(--ink); font-weight: 600; }
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 960px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: static; padding: 14px 16px 0; }
+  .stepper { display: flex; gap: 4px; overflow-x: auto; }
+  .stepper li { flex: 1 0 auto; }
+  .stepper li + li::before { display: none; }
+  .stepper button { grid-template-columns: 26px auto; padding: 8px 10px; margin: 0; }
+  .stepper small, .rail-note { display: none; }
+  .stage { padding: 22px 16px 80px; }
+  .setting { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .how { grid-template-columns: minmax(0, 1fr); }
+  .rev-cols, .sides { grid-template-columns: minmax(0, 1fr); }
+  .rev { padding: 22px 16px 80px; }
+  textarea.big, .rev-out { min-height: 260px; }
+}
+@media (max-width: 640px) {
+  .appbar { padding: 10px 16px; gap: 10px 16px; }
+  .offline { margin-left: 0; flex-basis: 100%; }
+  .modes button { padding: 7px 10px; font-size: 14px; }
+  .step-head h1 { font-size: 26px; }
+  .drop { grid-template-columns: minmax(0, 1fr); text-align: left; }
+  .drop-icon { display: none; }
+  .bulk { margin-left: 0; }
+  .toolbar { position: static; }
+  .file-row, .ai-box { grid-template-columns: minmax(0, 1fr); }
+  .file-act, .ai-act { justify-content: flex-start; align-items: flex-start; }
+  .ai-act .hint { text-align: left; }
+  .runbar { flex-wrap: wrap; }
+}
+
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><rect x="2.5" y="4.5" width="23" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="9" width="10" height="4" rx="1" class="mark-hl"/><rect x="6" y="15.5" width="16" height="2" rx="1" fill="currentColor" opacity=".45"/></svg>
+    <span class="brand-name">Log Pseudonymizer</span>
+  </div>
+  <nav class="modes" role="tablist" aria-label="What do you want to do">
+    <button type="button" role="tab" id="mode-btn-anon" aria-selected="true" aria-controls="mode-anon">Hide names in a log</button>
+    <button type="button" role="tab" id="mode-btn-rev" aria-selected="false" aria-controls="mode-rev" tabindex="-1">Put real names back</button>
+  </nav>
+  <p class="offline"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8 3.5 4.3v5c0 4.1 2.7 7.4 6.5 8.9 3.8-1.5 6.5-4.8 6.5-8.9v-5L10 1.8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.9 10 2.2 2.2 4-4.3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Works offline. Your files never leave this browser.</span></p>
+</header>
+
+<div class="workspace" id="mode-anon" role="tabpanel" aria-labelledby="mode-btn-anon">
+  <aside class="rail" aria-label="Steps">
+    <ol class="stepper">
+      <li><button type="button" id="go-open" data-go="open"><span class="num">1</span><span class="lbl"><b>Open a log</b><small id="sub-open">JSON or a SIEM export</small></span></button></li>
+      <li><button type="button" id="go-fields" data-go="fields" disabled><span class="num">2</span><span class="lbl"><b>Check the fields</b><small id="sub-fields">What happens to each field</small></span></button></li>
+      <li><button type="button" id="go-run" data-go="run" disabled><span class="num">3</span><span class="lbl"><b>Settings</b><small id="sub-run">Your domains, IPs, AI</small></span></button></li>
+      <li><button type="button" id="go-results" data-go="results" disabled><span class="num">4</span><span class="lbl"><b>Download</b><small id="sub-results">Files and swap list</small></span></button></li>
+    </ol>
+    <p class="rail-note">The same value always gets the same stand-in, so you can still follow a user or a computer across events.</p>
+  </aside>
+
+  <main class="stage">
+
+    <section class="step" id="step-open" aria-labelledby="h-open">
+      <header class="step-head">
+        <p class="step-count">Step 1 of 4</p>
+        <h1 id="h-open">Open a log</h1>
+        <p class="lead">Replace the names, computers and addresses in a SIEM log with stand-ins before you share it or paste it into an AI chat. Afterwards, put the real names back into the AI's answer.</p>
+      </header>
+
+      <figure class="demo surface" aria-label="Example of one log line before and after">
+        <div class="demo-row"><span class="lab">Before</span><code>Failed password for <mark>r.velnik</mark> from <mark>152.78.124.121</mark> on <mark>srv-web01</mark></code></div>
+        <div class="demo-row after"><span class="lab">After</span><code>Failed password for <mark>user-001</mark> from <mark>ip-ext-01.124.121</mark> on <mark>host-web-001</mark></code></div>
+      </figure>
+
+      <div class="drop" id="drop">
+        <svg class="drop-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M11 4h12l9 9v21a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M23 4v9h9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 21h12M14 26h8" stroke="currentColor" stroke-width="2"/></svg>
+        <div>
+          <p class="drop-title">Drop a log file here</p>
+          <p class="drop-sub">A JSON array, one JSON record per line, or an export from Rapid7, Elastic, Wazuh or Sentinel. Gzipped files work too.</p>
+        </div>
+        <button class="btn primary" id="pick-btn" type="button">Choose a file</button>
+      </div>
+
+      <div class="fileinfo surface" id="fileinfo" hidden>
+        <div><span class="name" id="file-name"></span><span class="facts" id="file-facts"></span></div>
+        <button class="linkbtn" id="pick-again" type="button">Open another file</button>
+      </div>
+      <p class="busy" id="busy" role="status" hidden></p>
+      <div class="note bad" id="open-error" role="alert" hidden></div>
+      <div class="note warn" id="skip-note" hidden></div>
+      <div class="note ok" id="session-chip" hidden>
+        <p><span id="session-text"></span> <button class="linkbtn" id="session-forget" type="button">Forget this list</button></p>
+      </div>
+      <div class="side-actions">
+        <button class="linkbtn" id="sample-btn" type="button">Try it with sample data</button>
+        <button class="linkbtn" id="session-btn" type="button">Load a swap list from last time</button>
+      </div>
+
+      <ol class="how" id="how">
+        <li><b>Open a log.</b> It is read by this browser. Nothing is uploaded.</li>
+        <li><b>Check and create.</b> You get a pseudonymized copy, a context file for the AI and a private swap list.</li>
+        <li><b>Ask the AI, then restore.</b> Paste the AI's answer under "Put real names back" to see the real names again.</li>
+      </ol>
+
+      <div class="step-nav" id="open-nav" hidden>
+        <span></span>
+        <button class="btn primary" id="open-next" type="button">Continue to the fields</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-fields" aria-labelledby="h-fields" hidden>
+      <header class="step-head">
+        <p class="step-count">Step 2 of 4</p>
+        <h1 id="h-fields">Check the fields</h1>
+        <p class="lead" id="fields-lead">Each field got a first guess from its name and values. Check the guesses: you know your data better than this page does.</p>
+      </header>
+      <dl class="legend">
+        <div><dt><span class="m m-swap">Swap</span></dt><dd>Replace the value with a stand-in.</dd></div>
+        <div><dt><span class="m m-clean">Clean</span></dt><dd>Keep the text, replace the names, addresses and passwords in it.</dd></div>
+        <div><dt><span class="m m-keep">Keep</span></dt><dd>Leave it as it is.</dd></div>
+        <div><dt><span class="m m-remove">Remove</span></dt><dd>Delete the field.</dd></div>
+      </dl>
+      <div class="toolbar">
+        <input class="search" id="field-search" type="search" placeholder="Find a field or a value" aria-label="Find a field or a value">
+        <div class="filters" id="filters" role="group" aria-label="Show fields by action">
+          <button type="button" data-filter="all" aria-pressed="true">All<span class="n" id="n-all"></span></button>
+          <button type="button" data-filter="swap" aria-pressed="false">Swap<span class="n" id="n-swap"></span></button>
+          <button type="button" data-filter="clean" aria-pressed="false">Clean<span class="n" id="n-clean"></span></button>
+          <button type="button" data-filter="keep" aria-pressed="false">Keep<span class="n" id="n-keep"></span></button>
+          <button type="button" data-filter="remove" aria-pressed="false">Remove<span class="n" id="n-remove"></span></button>
+        </div>
+        <div class="bulk" id="bulk">
+          <span id="bulk-label"></span>
+          <button class="btn small" type="button" data-bulk="swap">Swap</button>
+          <button class="btn small" type="button" data-bulk="clean">Clean</button>
+          <button class="btn small" type="button" data-bulk="keep">Keep</button>
+          <button class="btn small" type="button" data-bulk="remove">Remove</button>
+        </div>
+      </div>
+      <div class="tablewrap surface">
+        <table id="fields-table">
+          <thead><tr><th class="c-field">Field</th><th class="c-samples">Example values</th><th class="c-seen">Found</th><th class="c-action">What to do</th></tr></thead>
+          <tbody id="fields-body"></tbody>
+        </table>
+        <div class="empty" id="fields-empty" hidden>No field matches. Clear the search box or pick "All".</div>
+        <div class="more" id="fields-more" hidden><button class="btn small" id="fields-more-btn" type="button"></button></div>
+      </div>
+      <p class="hint" id="nested-hint" hidden>A › in a field name means the field sits inside JSON text, like the message field of a Rapid7 export. That text is opened, handled field by field, and written back.</p>
+      <div class="step-nav">
+        <button class="btn" id="fields-back" type="button">Back</button>
+        <button class="btn primary" id="fields-next" type="button">Continue to settings</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-run" aria-labelledby="h-run" hidden>
+      <header class="step-head">
+        <p class="step-count">Step 3 of 4</p>
+        <h1 id="h-run">Settings</h1>
+        <p class="lead">The defaults work for most logs. Add your organisation's domains so every name under them is hidden, also inside text and links.</p>
+      </header>
+      <div id="options">
+        <div class="setting">
+          <div class="setting-info">
+            <h2>Your organisation</h2>
+            <p>Names under these domains are swapped everywhere. Company names are swapped wherever they appear.</p>
+          </div>
+          <div class="setting-ctl">
+            <label class="flabel" for="org-domains">Domain names</label>
+            <textarea id="org-domains" class="short" spellcheck="false" placeholder="corp.local&#10;company.example"></textarea>
+            <label class="opt"><input type="checkbox" id="keep-other" checked><span>Leave all other domain names readable, so a phishing or malware domain stays visible</span></label>
+            <label class="flabel" for="org-names">Company and brand names</label>
+            <textarea id="org-names" class="short" spellcheck="false" placeholder="Company AG"></textarea>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-info">
+            <h2>IP addresses</h2>
+            <p>Internal and public addresses get different stand-ins, so you can still tell them apart.</p>
+          </div>
+          <div class="setting-ctl">
+            <label class="opt"><input type="radio" name="ipstyle" value="part" checked><span><b>Keep the last two numbers</b>. 10.47.5.17 becomes <code>ip-int-01.5.17</code>, so addresses in the same subnet are easy to spot.</span></label>
+            <label class="opt"><input type="radio" name="ipstyle" value="label"><span><b>Hide the whole address</b>. 10.47.5.17 becomes <code>ip-int-001</code>.</span></label>
+            <label class="opt"><input type="radio" name="ipstyle" value="valid"><span><b>Made-up addresses</b>, like <code>10.0.0.1</code>, for tools that only accept a real address format.</span></label>
+            <label class="opt sep"><input type="checkbox" id="keep-public"><span>Leave public addresses readable, so attackers' addresses stay visible. Your own users' home addresses in VPN and remote-access logins are still swapped.</span></label>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-info">
+            <h2>Inside text</h2>
+            <p>What to look for in fields set to Clean, such as raw log lines and command lines.</p>
+          </div>
+          <div class="setting-ctl">
+            <div class="inline-opts">
+              <label class="opt"><input type="checkbox" id="pat-ipv4" checked><span>IPv4 addresses</span></label>
+              <label class="opt"><input type="checkbox" id="pat-ipv6" checked><span>IPv6 addresses</span></label>
+              <label class="opt"><input type="checkbox" id="pat-email" checked><span>Email addresses</span></label>
+              <label class="opt"><input type="checkbox" id="pat-mac" checked><span>MAC addresses</span></label>
+            </div>
+            <label class="opt"><input type="checkbox" id="pat-windows" checked><span>Windows and Active Directory details: <code>DOMAIN\user</code>, profile folders, <code>\\server</code> shares, SIDs, distinguished names, event message labels and <code>key=value</code> pairs</span></label>
+            <label class="opt"><input type="checkbox" id="pat-secrets" checked><span>Remove passwords and tokens, like <code>password=…</code>, <code>net use</code> passwords and <code>Bearer …</code></span></label>
+            <label class="opt"><input type="checkbox" id="pat-decode" checked><span>Decode PowerShell <code>-EncodedCommand</code>, so it can be read and pseudonymized</span></label>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-info">
+            <h2>For an AI chat</h2>
+            <p>Give the AI enough meaning to work with, without the real names.</p>
+          </div>
+          <div class="setting-ctl">
+            <label class="opt"><input type="checkbox" id="role-tags" checked><span>Add role tags taken from the real names, like <code>host-dc-001</code> for a domain controller and <code>user-adm-001</code> for an admin account</span></label>
+            <label class="opt"><input type="checkbox" id="lookalikes" checked><span>Leave account names that imitate built-in accounts readable, like <code>adminstrator</code> or <code>krbtgt1</code>: they are clues</span></label>
+            <label class="flabel" for="context">Describe important computers, accounts and networks <span class="optional">optional</span></label>
+            <textarea id="context" spellcheck="false" placeholder="dc01 = Primary domain controller, Tier 0&#10;adm-pkorvel = Domain admin of the IT team&#10;10.47.5.0/24 = Server VLAN"></textarea>
+            <p class="hint">One per line: real value = what it is. Describe the role, not who or where: no names of people, places or the company. <button class="linkbtn" id="context-load" type="button">Load a context.txt file</button></p>
+          </div>
+        </div>
+        <details class="setting advanced">
+          <summary class="setting-info"><h2>Advanced</h2><p>Extra words, values to keep, how removed fields look.</p></summary>
+          <div class="setting-ctl">
+            <label class="flabel" for="words">Also swap these words</label>
+            <textarea id="words" class="short" spellcheck="false" placeholder="One per line, for example a project name"></textarea>
+            <p class="hint">For things no field tells this page about. At least 3 characters each.</p>
+            <label class="flabel" for="keep">Never swap these values</label>
+            <textarea id="keep" spellcheck="false"></textarea>
+            <p class="hint">Built-in accounts, groups and placeholders that identify nobody and help the analysis.</p>
+            <p class="flabel">Fields set to Remove</p>
+            <label class="opt"><input type="radio" name="removestyle" value="delete" checked><span>Delete the field</span></label>
+            <label class="opt"><input type="radio" name="removestyle" value="mark"><span>Keep the field and write <code>[REMOVED]</code>, so it is clear something was there</span></label>
+            <label class="opt sep"><input type="checkbox" id="keep-ou"><span>Keep the names of Active Directory organisational units (<code>OU=…</code>). They often name departments and sites.</span></label>
+          </div>
+        </details>
+      </div>
+      <div class="runbar">
+        <button class="btn" id="run-back" type="button">Back</button>
+        <div class="runbar-main">
+          <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
+          <span id="run-status" role="status"></span>
+          <button class="btn go" id="run-btn" type="button">Create pseudonymized copy</button>
+        </div>
+      </div>
+      <div class="note bad" id="run-error" role="alert" hidden></div>
+    </section>
+
+    <section class="step" id="step-results" aria-labelledby="h-results" hidden>
+      <header class="step-head">
+        <p class="step-count">Step 4 of 4</p>
+        <h1 id="h-results">Your files are ready</h1>
+        <p class="lead" id="summary"></p>
+      </header>
+      <div class="note warn" id="stale-note" hidden><p>You changed something. Create the copy again to bring these files up to date. <button class="linkbtn" id="stale-go" type="button">Go to settings</button></p></div>
+      <div id="check"></div>
+
+      <div class="files surface" id="files">
+        <div class="file-row">
+          <div><b>Pseudonymized log</b><p>The log with stand-ins. Share it or paste it into an AI chat after a quick look at "Before and after".</p></div>
+          <div class="file-act"><button class="btn primary" id="dl-file" type="button">Download</button></div>
+        </div>
+        <div class="file-row">
+          <div><b>Context for the AI</b><p>Tells the AI how to read the stand-ins. Paste it before the log.</p></div>
+          <div class="file-act"><button class="btn" id="copy-ctx" type="button">Copy</button><button class="btn" id="dl-ctx" type="button">Download</button></div>
+        </div>
+        <div class="file-row private">
+          <div><b>Swap list</b> <span class="tag">Keep private</span><p>Turns stand-ins back into real names. Load it next time to get the same stand-ins. Never send it with the log.</p></div>
+          <div class="file-act"><button class="btn" id="dl-json" type="button">Download JSON</button><button class="btn" id="dl-csv" type="button">CSV for Excel</button></div>
+        </div>
+      </div>
+
+      <div class="ai-box surface" id="ai-box">
+        <div>
+          <h2>Paste into an AI chat</h2>
+          <p>Copies the context and the log in one go. When the AI answers, open <button class="linkbtn" id="goto-rev" type="button">Put real names back</button> and paste the answer there.</p>
+        </div>
+        <div class="ai-act">
+          <button class="btn primary" id="copy-both" type="button">Copy context and log</button>
+          <span class="hint" id="token-est"></span>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-diff" aria-selected="true" aria-controls="panel-diff">Before and after</button>
+        <button type="button" role="tab" id="tab-list" aria-selected="false" aria-controls="panel-list">Swap list</button>
+        <button type="button" role="tab" id="tab-ctx" aria-selected="false" aria-controls="panel-ctx">Context for the AI</button>
+      </div>
+      <div class="panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff">
+        <div class="panel-head">
+          <button class="btn small" id="pv-prev" type="button">Previous record</button>
+          <button class="btn small" id="pv-next" type="button">Next record</button>
+          <span id="pv-pos"></span>
+        </div>
+        <div class="sides">
+          <div><h3>Before</h3><pre id="pv-before"></pre></div>
+          <div><h3>After</h3><pre id="pv-after"></pre></div>
+        </div>
+      </div>
+      <div class="panel" id="panel-list" role="tabpanel" aria-labelledby="tab-list" hidden>
+        <div class="panel-head">
+          <input class="search" id="list-search" type="search" placeholder="Find a value" aria-label="Find a value in the swap list">
+          <span id="list-count"></span>
+        </div>
+        <div class="tablewrap">
+          <table id="swap-table">
+            <thead><tr><th>Type</th><th>Original</th><th>Stand-in</th><th class="n">Times used</th></tr></thead>
+            <tbody id="swap-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel" id="panel-ctx" role="tabpanel" aria-labelledby="tab-ctx" hidden>
+        <pre id="ctx-pre"></pre>
+      </div>
+
+      <p class="limits">This page finds the values in the fields you set to Swap, your organisation's names, your extra words, and anything shaped like an address, a Windows account or a password. It cannot recognise a person's name or a street address written in plain sentences, so look through a few records before you share the file.</p>
+      <div class="step-nav">
+        <button class="btn" id="results-back" type="button">Back to settings</button>
+        <button class="btn" id="results-new" type="button">Open another log</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="rev" id="mode-rev" role="tabpanel" aria-labelledby="mode-btn-rev" hidden>
+  <header class="step-head">
+    <h1>Put real names back</h1>
+    <p class="lead">Paste the answer you got from the AI. Every stand-in from your swap list turns back into the real value, also inside queries you can run in your SIEM.</p>
+  </header>
+  <div class="fileinfo surface rev-list">
+    <div id="rev-list-text"></div>
+    <button class="btn small" id="rev-list-btn" type="button">Load a swap list</button>
+  </div>
+  <div class="note bad" id="rev-error" role="alert" hidden></div>
+  <div class="rev-cols">
+    <section class="rev-col" aria-labelledby="h-rev-in">
+      <div class="rev-col-head">
+        <h2 id="h-rev-in">Answer from the AI</h2>
+        <button class="linkbtn" id="rev-open" type="button">Open a text file</button>
+      </div>
+      <textarea id="rev-input" class="big" spellcheck="false" aria-labelledby="h-rev-in" placeholder="Paste the AI's answer here. Stand-ins like user-001, host-dc-001 or ip-int-01.5.17 turn back into the real values."></textarea>
+    </section>
+    <section class="rev-col" id="rev-out-step" aria-labelledby="h-rev-out">
+      <div class="rev-col-head">
+        <h2 id="h-rev-out">With the real names</h2>
+        <div class="file-act">
+          <button class="btn small primary" id="rev-copy" type="button" disabled>Copy</button>
+          <button class="btn small" id="rev-dl" type="button" disabled>Download</button>
+        </div>
+      </div>
+      <div class="rev-out surface">
+        <p class="rev-summary" id="rev-summary" role="status">The answer with the real names appears here.</p>
+        <div class="note warn" id="rev-unknown" hidden></div>
+        <pre id="rev-output"></pre>
+      </div>
+    </section>
+  </div>
+  <p class="hint rev-hint">The highlighted values were put back. This text holds real names again, so keep it as private as the original log.</p>
+</div>
+
+<footer class="foot">
+  <p><b>Log Pseudonymizer</b> <span id="app-version">1.0.0</span>. Open source under the MIT licence.</p>
+  <p>Pseudonymized logs can still count as personal data. Check the result before you share it, and use an AI service your organisation has approved.</p>
+</footer>
+
+<input type="file" id="pick" accept=".json,.ndjson,.jsonl,.log,.txt,.gz,application/json" hidden>
+<input type="file" id="pick-session" accept=".json,application/json" hidden>
+<input type="file" id="pick-context" accept=".txt,.text,.conf,text/plain" hidden>
+<input type="file" id="pick-rev" accept=".txt,.md,.markdown,.log,text/plain" hidden>
+
+<script>
+/* Log Pseudonymizer: core logic. No DOM, no network. */
+var Core = (function () {
+  'use strict';
+
+  var S_OPEN = '\uE000', S_CLOSE = '\uE001';
+  var COLLECT = 0, APPLY = 1, MARK_AFTER = 2, MARK_BEFORE = 3, QUIET = 4;
+  var REMOVED = { removed: true };
+  var REMOVED_TEXT = '[REMOVED]';
+  var hasOwn = Object.prototype.hasOwnProperty;
+
+  /* Kinds a person can pick for a field. */
+  var KINDS = [
+    { id: 'user', label: 'User or account' },
+    { id: 'host', label: 'Computer' },
+    { id: 'domain', label: 'Domain' },
+    { id: 'ip', label: 'IP address' },
+    { id: 'mac', label: 'MAC address' },
+    { id: 'id', label: 'ID' },
+    { id: 'org', label: 'Organisation' },
+    { id: 'other', label: 'Other' }
+  ];
+  var TYPE_LABEL = {
+    user: 'User or account', host: 'Computer', domain: 'Domain', ip: 'IP address',
+    ipgroup: 'IP range (first two numbers)', mac: 'MAC address', sid: 'Domain SID', id: 'ID',
+    org: 'Organisation', ou: 'AD org unit', term: 'Extra word', other: 'Other'
+  };
+  var TYPE_ORDER = ['user', 'host', 'domain', 'ip', 'ipgroup', 'mac', 'sid', 'id', 'org', 'ou', 'other', 'term'];
+  var PREFIX = { user: 'user', host: 'host', domain: 'domain', ip: 'ip', mac: 'mac', id: 'id', org: 'org', ou: 'ou', sid: 'sid', term: 'term', other: 'value' };
+
+  var DEFAULT_KEEP = [
+    '-', 'n/a', 'na', 'none', 'null', '(null)', 'unknown', 'undefined', 'localhost',
+    'system', 'local system', 'local service', 'network service', 'anonymous logon', 'anonymous',
+    'nt authority', 'nt authority\\system', 'nt authority\\local service', 'nt authority\\network service',
+    'nt authority\\anonymous logon', 'nt service', 'builtin', 'workgroup', 'window manager', 'font driver host',
+    'dwm-1', 'dwm-2', 'dwm-3', 'umfd-0', 'umfd-1', 'umfd-2', 'umfd-3',
+    'root', 'admin', 'administrator', 'administrators', 'guest', 'krbtgt', 'nobody', 'daemon', 'www-data',
+    'trustedinstaller', 'defaultaccount', 'wdagutilityaccount',
+    'domain admins', 'enterprise admins', 'schema admins', 'domain users', 'domain computers',
+    'domain controllers', 'domain guests', 'remote desktop users', 'backup operators', 'account operators',
+    'server operators', 'print operators', 'dnsadmins', 'protected users', 'key admins',
+    'group policy creator owners', 'cert publishers',
+    'S-1-5-18', 'S-1-5-19', 'S-1-5-20', 'S-1-1-0', 'S-1-0-0', 'S-1-5-7', 'S-1-5-32-544', 'S-1-5-32-545'
+  ];
+
+  /* Everyday words: a field value like this is still swapped in its field, but not hunted down inside free text. */
+  var TEXT_SKIP = new Set(('test temp tmp web www mail email backup service services default public server servers ' +
+    'client clients local host hosts user users data share shared print printer scan info support sales office home ' +
+    'dev prod api app apps sql dns dhcp vpn proxy gateway firewall true false yes no success failure failed error ' +
+    'windows linux microsoft security network internal external monitor admin guest helpdesk none null').split(' '));
+
+  var DN_KEEP = new Set(['users', 'computers', 'builtin', 'system', 'configuration', 'schema', 'policies', 'microsoft',
+    'program data', 'foreignsecurityprincipals', 'managed service accounts', 'domain controllers', 'groups', 'roles']);
+  var DOMUSER_SKIP = new Set(['WINDOWS', 'SYSTEM32', 'SYSWOW64', 'PROGRAM', 'PROGRAMDATA', 'HKLM', 'HKCU', 'HKU', 'HKCR', 'HKCC',
+    'SYSTEM', 'SOFTWARE', 'SAM', 'SECURITY', 'HARDWARE', 'SYSVOL', 'NETLOGON', 'USERS', 'DEVICE', 'REGISTRY', 'MACHINE',
+    'CURRENTCONTROLSET', 'CONTROLSET001', 'CONTROLSET002', 'MICROSOFT', 'TEMP', 'APPDATA', 'BUILTIN', 'AUTHORITY',
+    'SERVICE', 'MANAGER', 'HOST', 'DRIVER', 'PIPE', 'GLOBAL', 'LOCAL', 'SESSIONS', 'BASENAMEDOBJECTS', 'KNOWNDLLS',
+    'CLASSES', 'POLICIES', 'DEFAULT', 'SETUP', 'DRIVERS', 'CONFIG', 'TASKS', 'LOGS']);
+  var PROFILE_SKIP = new Set(['public', 'default', 'all users', 'default user', 'defaultapppool', 'default.migrated', 'shared']);
+  var LOOKALIKE = ['administrator', 'admin', 'krbtgt', 'root', 'guest', 'defaultaccount', 'system'];
+  var ENV_KIND = {
+    username: 'user', user: 'user', logname: 'user', sudo_user: 'user', home_user: 'user',
+    computername: 'host', hostname: 'host', logonserver: 'host', clientname: 'host',
+    userdomain: 'domain', userdnsdomain: 'domain', userdomain_roamingprofile: 'domain'
+  };
+  var USER_IP_KEYS = ['source_ip', 'client_ip', 'remote_ip', 'src_ip', 'public_ip', 'external_ip', 'ip_address'];
+  var INGRESS_MARK = ['authentication_target', 'authentication_result', 'assigned_ip'];
+
+  /* Role tags, decided from the real name. Only the tag reaches the output, never the name. */
+  var HOST_ROLES = [
+    ['default', /^(desktop-[a-z0-9]{7}|win-[a-z0-9]{11}|laptop-[a-z0-9]{8})$/],
+    ['kali', /^(kali|parrot)/],
+    ['dc', /(^|[-_])(dc|addc|adc|pdc|rodc)\d*([-_]|$)/],
+    ['sql', /sql|(^|[-_])(db|ora|pg|mysql|mongo)\d*([-_]|$)/],
+    ['mail', /exch|mail|smtp|(^|[-_])mx\d*([-_]|$)/],
+    ['fs', /(^|[-_])(fs|file|nas|filer)\d*([-_]|$)/],
+    ['web', /web|www|iis|nginx|apache/],
+    ['fw', /(^|[-_])(fw|firewall|forti\w*|asa|gw)\d*([-_]|$)/],
+    ['vpn', /vpn/],
+    ['backup', /backup|bkp|veeam/],
+    ['hv', /esx|vcenter|hyperv|(^|[-_])hv\d/],
+    ['print', /(^|[-_])(prn|print)/],
+    ['srv', /(^|[-_])(srv|svr|server)|^s\d{3,}/],
+    ['ws', /(^|[-_])(ws|pc|wks|client|nb|lt|ltp|laptop|desktop|clt)\d*([-_]|$)|^(ws|pc|nb|lt)\d/]
+  ];
+  var HOST_ENV = [
+    ['prod', /(^|[-_])(prod|prd|p)\d*([-_]|$)|prod/],
+    ['test', /(^|[-_])(dev|test|tst|stg|uat|qa)\d*([-_]|$)/]
+  ];
+  var USER_ROLES = [
+    ['adm', /^(adm|admin|t0|t1|t2)[-_.]|^(a|da)[-_]|[-_.](adm|admin|da)$|^admin|admin$/],
+    ['svc', /^(svc|srv|service|sql|app|task|scan|backup|veeam|gmsa)[-_.]|^sa[-_]|^msol_|[-_.](svc|service)$|^svc|^gmsa/],
+    ['ext', /#ext#|^ext[-_.]|[-_.]ext$|^guest/]
+  ];
+  var TAG_LEGEND = {
+    'host-default': 'a default Windows name such as DESKTOP-XXXXXXX: often an unmanaged computer or an attacker\'s machine',
+    'host-kali': 'named like an offensive security system (Kali, Parrot)',
+    'host-dc': 'domain controller', 'host-sql': 'database server', 'host-mail': 'mail server', 'host-fs': 'file server',
+    'host-web': 'web server', 'host-fw': 'firewall or gateway', 'host-vpn': 'VPN gateway', 'host-backup': 'backup server',
+    'host-hv': 'hypervisor or virtualization host', 'host-print': 'print server', 'host-srv': 'server',
+    'host-ws': 'workstation or laptop', 'host-prod': 'production', 'host-test': 'test, development or staging',
+    'user-adm': 'admin or privileged account', 'user-svc': 'service account', 'user-ext': 'external or guest account'
+  };
+
+  /* ---------- small helpers ---------- */
+
+  var RE_UNI_WORD;
+  try { RE_UNI_WORD = new RegExp('[\\p{L}\\p{N}]', 'u'); } catch (e) { RE_UNI_WORD = null; }
+
+  function isDigit(c) { return c >= 48 && c <= 57; }
+  function isAlpha(c) { return (c >= 65 && c <= 90) || (c >= 97 && c <= 122); }
+  function isHex(c) { return isDigit(c) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102); }
+  function isWord(c) {
+    if (c < 128) return isDigit(c) || isAlpha(c);
+    if (c >= 0xE000 && c <= 0xF8FF) return false;
+    return RE_UNI_WORD ? RE_UNI_WORD.test(String.fromCharCode(c)) : true;
+  }
+  function isTokChar(c) { return isWord(c) || c === 95; }
+  /* True when position i can start a whole word: \t \n \r escapes in JSON text count as a break. */
+  function startsWord(low, i, wordFn) {
+    if (i === 0) return true;
+    var p = low.charCodeAt(i - 1);
+    if (!wordFn(p)) return true;
+    return (p === 110 || p === 114 || p === 116) && i >= 2 && low.charCodeAt(i - 2) === 92;
+  }
+
+  /* Lowercase that never changes the string length, so positions stay aligned. */
+  function lower(s) {
+    var l = s.toLowerCase();
+    if (l.length === s.length) return l;
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i), lc = ch.toLowerCase();
+      out += lc.length === 1 ? lc : ch;
+    }
+    return out;
+  }
+
+  function pad(n) { var s = String(n); return s.length >= 3 ? s : ('000' + s).slice(-3); }
+  function pad2(n) { var s = String(n); return s.length >= 2 ? s : '0' + s; }
+  function hex2(n) { return (n < 16 ? '0' : '') + n.toString(16); }
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function mark(c, x) { return S_OPEN + c + x + S_CLOSE; }
+
+  var RE_IPV4_FULL = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+  var RE_H16 = /^[0-9a-fA-F]{1,4}$/;
+  var RE_MAC_FULL = /^[0-9A-Fa-f]{2}(?:([:-])[0-9A-Fa-f]{2})(?:\1[0-9A-Fa-f]{2}){4}$/;
+  var RE_EMAIL_FULL = /^([A-Za-z0-9._%+\-]+)@([A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,})$/;
+  var RE_FQDN = /^[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]+)+$/;
+  var RE_SID_FULL = /^(S-1-5-21-\d+-\d+-\d+)(?:-(\d+))?$/i;
+  var RE_TS = /^(?:\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s?(?:Z|[+-]\d{2}:?\d{2})?)?|[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}(?:[ ,]+\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?)?)$/;
+  /* Something this page made: user-001, host-dc-001, ip-int-01.5.17 ... */
+  var RE_STANDIN = /^(?:user|host|domain|ip6?|mac|id|org|ou|sid|term|value)(?:-[a-z]+)*-\d{2,}(?:\.\d{1,3}){0,2}$/i;
+
+  function isIPv4(s) { return RE_IPV4_FULL.test(s); }
+
+  function isIPv6(s) {
+    if (s.length < 2 || s.length > 45 || s.indexOf(':') === -1) return false;
+    var head = s, lastColon = s.lastIndexOf(':'), tail = s.slice(lastColon + 1);
+    if (tail.indexOf('.') !== -1) {
+      if (!isIPv4(tail)) return false;
+      head = s.slice(0, lastColon + 1) + '0:0';
+    } else if (s.indexOf('.') !== -1) {
+      return false;
+    }
+    var dbl = head.indexOf('::');
+    if (dbl !== head.lastIndexOf('::')) return false;
+    if (dbl !== -1) {
+      var l = head.slice(0, dbl), r = head.slice(dbl + 2);
+      var parts = (l ? l.split(':') : []).concat(r ? r.split(':') : []);
+      if (parts.length > 7) return false;
+      for (var i = 0; i < parts.length; i++) if (!RE_H16.test(parts[i])) return false;
+      return true;
+    }
+    var p = head.split(':');
+    if (p.length !== 8) return false;
+    for (var j = 0; j < 8; j++) if (!RE_H16.test(p[j])) return false;
+    return true;
+  }
+
+  /* Addresses that identify nobody: loopback, unspecified, broadcast. */
+  function isNeutralIp(s) {
+    if (s === '0.0.0.0' || s === '255.255.255.255' || s === '::' || s === '::1') return true;
+    return s.slice(0, 4) === '127.' && isIPv4(s);
+  }
+  function isNeutralMac(s) { return /^(?:00[:-]){5}00$|^(?:ff[:-]){5}ff$/i.test(s); }
+  function macKey(s) { return lower(s).replace(/-/g, ':'); }
+
+  function ipClass(s) {
+    if (isIPv4(s)) {
+      var o = s.split('.'), a = +o[0], b = +o[1];
+      if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+          (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127)) return 'int';
+      return 'ext';
+    }
+    var l = s.toLowerCase();
+    if (l.slice(0, 7) === '::ffff:' && isIPv4(l.slice(7))) return ipClass(l.slice(7));
+    if (/^f[cd]/.test(l) || /^fe[89ab]/.test(l)) return 'int';
+    return 'ext';
+  }
+  function ipToInt(s) { var p = s.split('.'); return (((+p[0]) << 24) >>> 0) + ((+p[1]) << 16) + ((+p[2]) << 8) + (+p[3]); }
+  function intToIp(n) { return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.'); }
+  function maskOf(len) { return len === 0 ? 0 : (0xFFFFFFFF << (32 - len)) >>> 0; }
+
+  /* How alike two short names are: 1 is identical. Used to spot "adminstrator" and friends. */
+  function similar(a, b) {
+    var n = a.length, m = b.length, prev = [], cur = [], i, j;
+    for (j = 0; j <= m; j++) prev[j] = 0;
+    for (i = 1; i <= n; i++) {
+      cur[0] = 0;
+      for (j = 1; j <= m; j++) cur[j] = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+      var t = prev; prev = cur; cur = t;
+    }
+    return 2 * prev[m] / (n + m);
+  }
+
+  function looksJson(s) {
+    var n = s.length;
+    if (n < 2) return false;
+    var a = s.charCodeAt(0), b = s.charCodeAt(n - 1);
+    if (a <= 32 || b <= 32) {
+      s = s.trim(); n = s.length;
+      if (n < 2) return false;
+      a = s.charCodeAt(0); b = s.charCodeAt(n - 1);
+    }
+    return (a === 123 && b === 125) || (a === 91 && b === 93);
+  }
+  function parseJsonValue(s) {
+    try { var v = JSON.parse(s); return v && typeof v === 'object' ? v : null; } catch (e) { return null; }
+  }
+
+  /* PowerShell -EncodedCommand is base64 of UTF-16LE text. */
+  function decodeUtf16(b) {
+    var bin;
+    try { bin = atob(b); } catch (e) { return null; }
+    if (bin.length < 8 || bin.length % 2) return null;
+    var out = '', chunk = [];
+    for (var i = 0; i < bin.length; i += 2) {
+      var c = bin.charCodeAt(i) | (bin.charCodeAt(i + 1) << 8);
+      if ((c < 32 && c !== 9 && c !== 10 && c !== 13) || c === 0xFFFD || (c >= 0xD800 && c <= 0xDFFF) || c === 0x7F) return null;
+      chunk.push(c);
+      if (chunk.length >= 4096) { out += String.fromCharCode.apply(null, chunk); chunk = []; }
+    }
+    return out + String.fromCharCode.apply(null, chunk);
+  }
+
+  /* ---------- reading the file ---------- */
+
+  function parseInput(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    if (!/\S/.test(text)) throw new Error('This file is empty.');
+    var whole, wholeErr = null;
+    try { whole = JSON.parse(text); } catch (e) { whole = undefined; wholeErr = e; }
+    if (whole !== undefined) {
+      var pretty = /^\s*[\[{]\s*\n/.test(text.slice(0, 2000));
+      if (Array.isArray(whole)) return { format: 'json-array', docs: whole, pretty: pretty, skipped: 0 };
+      if (whole && typeof whole === 'object') return { format: 'json-object', docs: [whole], pretty: pretty, skipped: 0 };
+      throw new Error('This file holds a single value, not log records.');
+    }
+    var docs = [], skipped = 0, start = 0, n = text.length;
+    while (start < n) {
+      var nl = text.indexOf('\n', start);
+      if (nl === -1) nl = n;
+      var line = text.slice(start, nl).trim();
+      start = nl + 1;
+      if (!line) continue;
+      if (line.charCodeAt(line.length - 1) === 44) line = line.slice(0, -1);
+      try {
+        var d = JSON.parse(line);
+        if (d && typeof d === 'object') docs.push(d); else skipped++;
+      } catch (e2) { skipped++; }
+    }
+    if (!docs.length) {
+      throw new Error('This file is not valid JSON' + (wholeErr && wholeErr.message ? ' (' + wholeErr.message + ')' : '') + '.');
+    }
+    return { format: 'ndjson', docs: docs, pretty: false, skipped: skipped };
+  }
+
+  function serializeDoc(parsed, doc, i, total) {
+    if (parsed.format === 'ndjson') return JSON.stringify(doc) + '\n';
+    if (parsed.format === 'json-object') return JSON.stringify(doc, null, parsed.pretty ? 2 : 0) + '\n';
+    var last = i === total - 1;
+    if (parsed.pretty) {
+      return (i === 0 ? '[\n' : '') + '  ' + JSON.stringify(doc, null, 2).replace(/\n/g, '\n  ') + (last ? '\n]\n' : ',\n');
+    }
+    return (i === 0 ? '[' : '') + JSON.stringify(doc) + (last ? ']\n' : ',');
+  }
+
+  /* A single JSON document often wraps the records in a list (events, hits.hits, Records...). Find the biggest one. */
+  function findRecords(root) {
+    var best = null;
+    (function scan(node, path, depth) {
+      if (!node || typeof node !== 'object' || depth > 4) return;
+      if (Array.isArray(node)) {
+        var first = node[0];
+        if (first && typeof first === 'object' && !Array.isArray(first) && (!best || node.length > best.items.length)) {
+          best = { label: path, path: path + '[]', items: node };
+        }
+        return;
+      }
+      for (var k in node) if (hasOwn.call(node, k)) scan(node[k], path ? path + '.' + k : k, depth + 1);
+    })(root, '', 0);
+    return best;
+  }
+
+  /* ---------- finding the fields ---------- */
+
+  function discover(docs) {
+    var fields = new Map();
+    var docIndex = 0;
+
+    function record(path, v, isJson) {
+      var f = fields.get(path);
+      if (!f) {
+        f = {
+          path: path, count: 0, docs: 0, lastDoc: -1, json: 0,
+          types: { string: 0, number: 0, boolean: 0, 'null': 0 },
+          samples: [], distinct: new Set(), distinctCapped: false,
+          sv: { n: 0, ip: 0, mac: 0, email: 0, ts: 0, rrn: 0, sid: 0 }
+        };
+        fields.set(path, f);
+      }
+      f.count++;
+      if (f.lastDoc !== docIndex) { f.lastDoc = docIndex; f.docs++; }
+      var t = v === null ? 'null' : typeof v;
+      if (!(t in f.types)) return;
+      f.types[t]++;
+      if (isJson) f.json++;
+      if (t !== 'string' && t !== 'number') return;
+      var s = String(v);
+      if (!f.distinctCapped) {
+        f.distinct.add(s.length > 200 ? s.slice(0, 200) : s);
+        if (f.distinct.size > 1000) f.distinctCapped = true;
+      }
+      if (f.samples.length < 3 && s !== '') {
+        var short = s.length > 120 ? s.slice(0, 120) + '…' : s;
+        if (f.samples.indexOf(short) === -1) f.samples.push(short);
+      }
+      if (t === 'string' && s && !isJson && f.sv.n < 300) {
+        var x = s.trim();
+        f.sv.n++;
+        if (isIPv4(x) || isIPv6(x)) f.sv.ip++;
+        else if (RE_MAC_FULL.test(x)) f.sv.mac++;
+        else if (RE_EMAIL_FULL.test(x)) f.sv.email++;
+        else if (RE_TS.test(x)) f.sv.ts++;
+        else if (/^rrn:/i.test(x)) f.sv.rrn++;
+        else if (/^S-1-5-21-/i.test(x)) f.sv.sid++;
+      }
+    }
+
+    function walk(node, path, depth) {
+      if (node === null || typeof node !== 'object') {
+        if (typeof node === 'string' && depth < 3 && looksJson(node)) {
+          var inner = parseJsonValue(node);
+          if (inner) { record(path, node, true); walk(inner, path + '{}', depth + 1); return; }
+        }
+        record(path, node, false);
+        return;
+      }
+      if (Array.isArray(node)) {
+        var p = path + '[]';
+        for (var i = 0; i < node.length; i++) walk(node[i], p, depth);
+        return;
+      }
+      for (var k in node) if (hasOwn.call(node, k)) walk(node[k], path ? path + '.' + k : k, depth);
+    }
+
+    for (docIndex = 0; docIndex < docs.length; docIndex++) walk(docs[docIndex], '', 0);
+    return fields;
+  }
+
+  /* ---------- a first guess for each field ---------- */
+
+  var RE_IPNAME = /^(?:src|dst|source|dest|destination|client|remote|local|server|peer|nat|public|private|external|internal|caller|origin|host|device|agent|target|sender|forwarded|real|assigned)?ip(?:v4|v6)?(?:addr|address|s)?$|ipaddr|ipaddress|^(?:src|dst|source|dest|destination|client|remote|peer|caller)(?:addr|address)$|^x?forwardedfor$/;
+  var RE_PLAIN_SUFFIX = /(type|types|status|state|flags|count|enabled|disabled|control|category|level|roles?|rights|privileges|expires|policy|method|result|outcome|version|format|osversion|platform|agent|port|protocol|reason|code|scope|path|file|filename|hash|md5|sha1|sha256|os|osname|osfamily|vendor|model|manufacturer|family|kind|size|length|duration|time|date)$/;
+  var RE_SECRET_NAME = /password|passwd|passphrase|secret|apikey|privatekey|credential|authorization|cookie|sessionid|sessiontoken|bearer|accesstoken|refreshtoken|clientsecret/;
+  var RE_SECRET_NOT = /(lastset|lastchanged|changed|expired|expires|expiry|age|policy|length|required|status|type|count|enabled|neverexpires|notrequired|reset|hint)$/;
+  var RE_LOC_NAME = /^(lat|lon|lng|latitude|longitude|city|cityname|postalcode|postcode|zipcode|zip|street|streetaddress|coordinates)$/;
+  var RE_GEO_KEEP = /country|continent|timezone|organi[sz]ation|isp|asn|^as$|asorg/;
+  var RE_GEO_DETAIL = /city|lat|lon|lng|postal|zip|street|location|coordinates|region|subdivision/;
+  var RE_GENERIC_CHILD = /^(name|displayname|value|val|fullname)$/;
+
+  function R(action, kind, why) { return { action: action, kind: kind || 'other', why: why || '' }; }
+
+  /* Rules that win over what the values look like: secrets and locations. */
+  function nameFirst(n, anc) {
+    if ((RE_SECRET_NAME.test(n) || /token$/.test(n)) && !RE_SECRET_NOT.test(n)) return R('remove', null, 'looks like a secret');
+    var inGeo = false;
+    for (var i = 0; i < anc.length; i++) if (/^geo/.test(anc[i])) inGeo = true;
+    if (RE_LOC_NAME.test(n) || (inGeo && !RE_GEO_KEEP.test(n)) || (/^geo/.test(n) && RE_GEO_DETAIL.test(n))) {
+      return R('remove', null, 'location detail');
+    }
+    return null;
+  }
+
+  /* Rules from the field name alone. */
+  function nameRest(n, p, anc) {
+    if (!n) return null;
+    if (/useragent/.test(n) || /useragent/.test(p) || n === 'ua') return R('clean');
+    if (/^(url|uri|http|dns|query|request|referr?er|sni|tls|ssl|x509|cert)/.test(n) ||
+        /(topprivatedomain|publicsuffix|registereddomain|topleveldomain|tld)$/.test(n)) return R('clean');
+    var plain = RE_PLAIN_SUFFIX.test(n) && !/account$/.test(n);
+
+    if (/^(?:src|dst|source|dest|destination|client|device|host|eth|wifi|wlan)?mac(?:addr|address)?$/.test(n)) {
+      return R('swap', 'mac', 'name suggests a MAC address');
+    }
+    if (RE_IPNAME.test(n)) return R('swap', 'ip', 'name suggests an IP address');
+    if (/e?mail/.test(n) && !plain) return R('swap', 'user', 'name suggests an email address');
+
+    var publicSide = false;
+    for (var i = 0; i <= anc.length; i++) {
+      var a = i < anc.length ? anc[i] : p;
+      if (/^(url|dns|http|tls|x509|destination|server)$/.test(a)) publicSide = true;
+    }
+    if (/^(s|d)ntdom$/.test(n)) return R('swap', 'domain', 'name suggests a domain');
+    if (/domain|realm|^workgroup$/.test(n) && !plain && !publicSide) return R('swap', 'domain', 'name suggests a domain');
+
+    if (/serial|imei|imsi|assettag|assetid|hardwareid|machineguid|deviceguid|tenantid|subscriptionid|resourceid|resourcegroup|instanceid|projectid|accountid|clientid|customerid|org(?:anization|anisation)?id|accesskeyid|^arn$|(?:role|user|resource|principal|source|target|bucket|topic|function)arn$/.test(n) ||
+        n === 'rrn' || /rrn$/.test(n) ||
+        (/^(account|instance|project|subscription|tenant)$/.test(p) && /^(id|name)$/.test(n))) {
+      return R('swap', 'id', 'name suggests an account, device or resource ID');
+    }
+    if (/^(organization|organisation|org|orgname|company|companyname|customer|customername|tenant|tenantname)$/.test(n) ||
+        (/(organization|organisation|company|customer)$/.test(p) && /^(name|id)$/.test(n))) {
+      return R('swap', 'org', 'name suggests an organisation');
+    }
+
+    var userName = /user|account|^login$|loginname|loginid|principal|upn$|owner|^uname|membername|membersid|fullname|firstname|lastname|displayname|surname|givenname|employee|^sender|recipient|^rcpt|^actor$/.test(n);
+    var userParent = /^(user|account|actor|owner|principal|initiatedby|target|targetuser|subject|subjectuser|sender|recipient|employee|person|member|useridentity)$/.test(p);
+    var underUser = anc.indexOf('user') !== -1 && !/^(group|os|geo|roles?|risk|agent)$/.test(p);
+    if (!plain && (userName || ((userParent || underUser) && /^(name|id|sid|fullname|upn|login)$/.test(n)))) {
+      return R('swap', 'user', 'name suggests a user or account');
+    }
+
+    var hostParent = /^(host|agent|manager|observer|device|endpoint|computer|machine|node|sensor|asset)$/.test(p);
+    if (hostParent && /^(name|hostname|fqdn)$/.test(n)) return R('swap', 'host', 'name suggests a computer');
+    if (hostParent && /^(id|guid|uuid)$/.test(n)) return R('swap', 'id', 'name suggests a device ID');
+    if ((hostParent || /^(server|client|source|destination)$/.test(p)) && n === 'address') return R('swap', 'host', 'name suggests a computer');
+    if (!plain && /host|computer|workstation|asset|machinename|^machine$|devicename|^device$|deviceid|nodename|^node$|endpointname|^endpoint$|servername|^server$|agentname|netbios|^dvc|^src$|^dest$|^dst$|^sensor(?:name)?$|^observer$/.test(n)) {
+      return R('swap', 'host', 'name suggests a computer');
+    }
+    return null;
+  }
+
+  function norm(x) { return x.toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+  function suggest(f) {
+    var hasStr = f.types.string > 0, hasNum = f.types.number > 0;
+    var segs = f.path.replace(/\[\]|\{\}/g, '').split('.').map(norm);
+    var n = segs[segs.length - 1] || '';
+    var p = segs.length > 1 ? segs[segs.length - 2] : '';
+    var anc = segs.slice(0, -1);
+    var sv = f.sv;
+    function share(k) { return sv.n ? sv[k] / sv.n : 0; }
+
+    if (f.json && f.json * 2 >= f.types.string) return R('clean', null, 'holds JSON: the fields inside it are listed separately');
+    if (!hasStr && !hasNum) return R('keep');
+    var r = nameFirst(n, anc);
+    if (r) return r;
+    if (!hasStr) return R('keep');
+
+    if (share('ip') >= 0.6) return R('swap', 'ip', 'values are IP addresses');
+    if (share('mac') >= 0.6) return R('swap', 'mac', 'values are MAC addresses');
+    if (share('email') >= 0.6) return R('swap', 'user', 'values are email addresses');
+    if (share('rrn') >= 0.6) return R('swap', 'id', 'values are resource IDs');
+    if (share('sid') >= 0.6) return R('swap', 'user', 'values are Windows account SIDs');
+    if (share('ts') >= 0.8 || /timestamp$|datetime$/.test(n)) return R('keep', null, 'date or time');
+
+    if (RE_GENERIC_CHILD.test(n) && p) {
+      var g = nameRest(p, segs.length > 2 ? segs[segs.length - 3] : '', anc.slice(0, -1));
+      if (g && g.action === 'swap') return g;
+    }
+    r = nameRest(n, p, anc);
+    return r || R('clean');
+  }
+
+  /* For key=value pairs and <Data Name="..."> inside text: only names that clearly mean swap or remove. */
+  var keyRuleCache = new Map();
+  function keyRule(key) {
+    var n = norm(key);
+    if (keyRuleCache.has(n)) return keyRuleCache.get(n);
+    var r = nameFirst(n, []) || nameRest(n, '', []);
+    if (r && r.action !== 'swap' && r.action !== 'remove') r = null;
+    if (r && r.action === 'remove' && r.why === 'location detail') r = null;
+    keyRuleCache.set(n, r);
+    return r;
+  }
+
+  /* ---------- patterns used inside text ---------- */
+
+  var RE_IPV4_G = /\d{1,3}(?:\.\d{1,3}){3}/g;
+  var RE_MAC_G = /[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}/g;
+  var RE_V6_RUN = /[0-9A-Fa-f:.]{3,}/g;
+  var RE_LABEL = /(^|[\s,;|>"])(Account Name|Account Domain|Workstation Name|Source Workstation|Client Name|Computer Name|Caller Computer Name|Target Server Name|Logon Account|User Name|Network Account Name|Network Account Domain|Supplied Realm Name|Target User Name|Target Domain Name|Old Account Name|New Account Name|SAM Account Name|Display Name|User Principal Name|Workstation)[ \t]*:[ \t]*([^\r\n]*)/gi;
+  var RE_LABEL_HINT = /name|domain|workstation|account/i;
+  var RE_LABEL_CUT = /\t|\s{2,}|\s+[A-Z][A-Za-z]*(?: [A-Za-z]+){0,3}:(?:\s|$)/;
+  var RE_XMLDATA = /<Data Name=(['"])([A-Za-z0-9_]+)\1>([^<]*)<\/Data>/g;
+  var RE_XMLCOMP = /<Computer>([^<]+)<\/Computer>/g;
+  var RE_KV = /(^|[^\w.$-])([A-Za-z][\w.-]{1,40})=("[^"]*"|'[^']*'|[^\s,;&"'<>()]+)/g;
+  var RE_DC = /\bDC=[^,;"<>\/=\r\n\t]+(?:[ ]*,[ ]*DC=[^,;"<>\/=\r\n\t]+)*/gi;
+  var RE_CNOU = /\b(CN|OU)=((?:\\,|[^,;"<>\/=\r\n\t])+)/gi;
+  var RE_DOMUSER = /(^|[^\\\/\w.$-])([A-Z][A-Z0-9-]{1,14})(\\{1,2})([A-Za-z0-9._$-]{2,64})/g;
+  var RE_UNC = /(^|[^\\\w])\\\\([A-Za-z0-9][A-Za-z0-9_.-]{0,253})(?=[\\@])/g;
+  var RE_WINPROF = /((?:[A-Za-z]:)?\\{1,2}(?:Users|Documents and Settings)\\{1,2})([^\\\/"'\s:*?<>|,;%]+)/gi;
+  var RE_NIXPROF = /(\/(?:home|Users)\/)([^\/"'\s:*?<>|,;%]+)/g;
+  var RE_SID_G = /S-1-5-21-\d+-\d+-\d+(?:-\d+)?/gi;
+  var RE_RRN = /\brrn:[A-Za-z0-9_-]+:[A-Za-z0-9_-]*:[A-Za-z0-9_-]+:[^\s"',;<>]+/g;
+  var RE_ENC = /(^|[\s"'])([-\/](?:ec|e(?:n(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?)?))(\s+)(["']?)([A-Za-z0-9+\/]{16,}={0,2})\4(?![A-Za-z0-9+\/=])/gi;
+  var RE_SECRET_HINT = /pass|pwd|secret|token|key|sig|net|mysql|bearer|basic|eyJ|securestring|:\/\//i;
+  /* In each pattern the secret is the last group and ends the match. */
+  var SECRET_RES = [
+    /\b(password|passwd|passphrase|pass|secret|client_secret|token|access_token|refresh_token|id_token|auth_token|apikey|api_key|api-key|x-api-key|access_key|secret_key|private_key)(["']?\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s&;,"'<>)]+)/gi,
+    /\b(sig|signature)(=)([^\s&;,"'<>]+)/gi,
+    /(\s(?:--?password|\/password|-pw|\/pw|--?pass|\/pass|--?passwd))(?:[=:]|\s+)("[^"]*"|'[^']*'|[^\s"']+)/gi,
+    /(\bnet1?(?:\.exe)?\s+use\b[^\n]*?\s\/u(?:ser)?:\S+\s+)(?![\/*])("[^"]*"|[^\s"]+)/gi,
+    /(\bnet1?(?:\.exe)?\s+use\s+(?:[A-Za-z]:\s+|\*\s+)?\\\\\S+\s+)(?![\/*])("[^"]*"|[^\s"]+)/gi,
+    /(\bnet1?(?:\.exe)?\s+user\s+(?:"[^"]+"|[^\s\/"]+)\s+)(?![\/*])("[^"]*"|[^\s"]+)/gi,
+    /(\bmysql(?:dump|admin)?(?:\.exe)?\b[^\n]*?\s-p)(?=[^\s\[])(\S+)/gi,
+    /(\bsshpass\s+-p\s*)(?=\S)("[^"]*"|'[^']*'|\S+)/gi,
+    /(\b(?:bearer|basic)\s+)(?=[A-Za-z0-9._~+\/=-]*[0-9=])([A-Za-z0-9._~+\/=-]{16,})/gi,
+    /()(eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})/g,
+    /(ConvertTo-SecureString\s+(?:-String\s+)?)("[^"]*"|'[^']*')/gi,
+    /(\b[a-z][a-z0-9+.-]{1,15}:\/\/[^\s:@\/]+:)([^\s@\/]+)(?=@)/gi
+  ];
+
+  function byPos(x, y) { return x.start - y.start || y.end - x.end; }
+
+  /* ---------- the engine that does the swapping ---------- */
+
+  function createEngine(cfg) {
+    var rules = cfg.rules || new Map();
+    var ipStyle = cfg.ipStyle || cfg.style || 'label';
+    if (ipStyle !== 'part' && ipStyle !== 'valid') ipStyle = 'label';
+    var pat = cfg.patterns || {};
+    var keepPublic = !!cfg.keepPublicIps, roleTags = !!cfg.roleTags, lookOn = !!cfg.lookalikes;
+    var keepOU = !!cfg.keepOU, markRemoved = cfg.removeStyle === 'mark', keepOther = !!cfg.keepOtherDomains;
+    var contextItems = Array.isArray(cfg.context) ? cfg.context : [];
+
+    var keepSet = new Set();
+    (cfg.keep || []).forEach(function (k) { k = String(k).trim(); if (k) keepSet.add(lower(k)); });
+
+    var orgDomains = [];
+    (cfg.orgDomains || []).forEach(function (d) {
+      d = lower(String(d).trim()).replace(/^\*?\.+/, '').replace(/\.+$/, '');
+      if (d && orgDomains.indexOf(d) === -1) orgDomains.push(d);
+    });
+    orgDomains.sort(function (a, b) { return b.length - a.length; });
+    var orgRe = orgDomains.length
+      ? new RegExp('(^|[^A-Za-z0-9-])((?:[A-Za-z0-9-]+\\.)*?)(' + orgDomains.map(escapeRe).join('|') + ')(?![A-Za-z0-9-])', 'gi')
+      : null;
+
+    var map = new Map(), groups = new Map(), usedFakes = new Set(), counters = Object.create(null);
+    var userIps = new Set(), lookalikes = new Map(), lookCache = new Map(), keptExt = new Map();
+    var index = null, known = null, pair = null;
+    var phase = COLLECT, nest = 0;
+    var stats = { replacements: 0, removed: 0, secrets: 0, decoded: 0 };
+    var leftovers = new Map();
+
+    function isKept(t) { return keepSet.has(lower(t)); }
+    function keyOf(value, kind) { return kind === 'mac' ? macKey(value) : lower(value); }
+
+    function entryFor(value, kind, weak) {
+      var key = keyOf(value, kind), e = map.get(key);
+      if (!e) {
+        e = { key: key, original: value, kind: kind, fake: null, count: 0, loaded: false, weak: !!weak,
+          src: '', keep: false, group: null, ctx: false };
+        map.set(key, e);
+      } else if (e.weak && !weak && e.fake === null && !e.loaded && phase === COLLECT) {
+        e.kind = kind; e.weak = false;     /* a field said what this is: that beats a guess from text */
+      }
+      return e;
+    }
+
+    function addGroup(cls, ab, fake, loaded) {
+      var k = cls + ':' + ab, g = groups.get(k);
+      if (g) return g;
+      g = { cls: cls, original: ab, fake: fake || null, count: 0, loaded: !!loaded, ctx: false };
+      groups.set(k, g);
+      if (fake) usedFakes.add(lower(fake));
+      return g;
+    }
+
+    /* A swap list from last time: the same values get the same stand-ins again. */
+    (cfg.mappings || []).forEach(function (m) {
+      if (!m || typeof m.original !== 'string' || typeof m.replacement !== 'string' || !m.original || !m.replacement) return;
+      if (m.type === 'ipgroup') {
+        var gm = /^ip-(int|ext)-/i.exec(m.replacement);
+        addGroup(gm ? gm[1].toLowerCase() : ipClass(m.original + '.0.1'), m.original, m.replacement, true);
+        return;
+      }
+      var kind = hasOwn.call(PREFIX, m.type) ? m.type : 'other';
+      var key = keyOf(m.original, kind);
+      if (map.has(key)) return;
+      var e = { key: key, original: m.original, kind: kind, fake: m.replacement, count: 0, loaded: true, weak: false,
+        src: '', keep: false, group: null, ctx: false };
+      map.set(key, e);
+      usedFakes.add(lower(m.replacement));
+      var pm = /^(ip-(int|ext)-\d{2,})\.\d{1,3}\.\d{1,3}$/i.exec(m.replacement);
+      if (pm && isIPv4(m.original)) {
+        var o = m.original.split('.');
+        e.group = addGroup(pm[2].toLowerCase(), o[0] + '.' + o[1], pm[1], true);
+      }
+    });
+
+    function addCfg(value, kind, src, weak) {
+      value = String(value).trim();
+      if (value.length < 3 || keepSet.has(lower(value)) || map.has(keyOf(value, kind))) return;
+      entryFor(value, kind, weak).src = src;
+    }
+    (cfg.words || []).forEach(function (w) { addCfg(w, 'term', 'word', false); });
+    (cfg.orgNames || []).forEach(function (w) { addCfg(w, 'org', 'cfg', false); });
+    orgDomains.forEach(function (d) { addCfg(d, 'domain', 'cfg', false); });
+    /* Values described in the context are sensitive too: look for them in text even if no field holds them. */
+    contextItems.forEach(function (c) {
+      var k = String(c.key || '').trim().replace(/^(ou|cn)=/i, '');
+      if (!k || k.indexOf('/') !== -1 || isIPv4(k) || isIPv6(k) || /^S-1-/i.test(k)) return;
+      if (k.indexOf('\\') > 0) k = k.slice(k.lastIndexOf('\\') + 1);
+      else if (k.indexOf('@') > 0) k = k.slice(0, k.indexOf('@'));
+      else if (RE_FQDN.test(k)) k = k.slice(0, k.indexOf('.'));
+      var l = lower(k);
+      addCfg(k, roleOf('host', l) ? 'host' : roleOf('user', l) ? 'user' : 'term', 'ctx', true);
+    });
+
+    /* ----- making stand-ins ----- */
+
+    function unique(ckey, build) {
+      for (;;) {
+        var n = counters[ckey] = (counters[ckey] || 0) + 1;
+        var cand = build(n), k = lower(cand);
+        if (!usedFakes.has(k) && !map.has(k)) { usedFakes.add(k); return cand; }
+      }
+    }
+    function roleOf(kind, l) {
+      var table = kind === 'host' ? HOST_ROLES : USER_ROLES;
+      for (var i = 0; i < table.length; i++) if (table[i][1].test(l)) return table[i][0];
+      return '';
+    }
+    function roleTag(kind, original) {
+      var l = lower(original), tag = roleOf(kind, l), out = tag ? '-' + tag : '';
+      if (kind === 'host') {
+        for (var i = 0; i < HOST_ENV.length; i++) if (HOST_ENV[i][1].test(l)) { out += '-' + HOST_ENV[i][0]; break; }
+      }
+      return out;
+    }
+    function fakeV4(cls, n) {
+      if (cls === 'int') {
+        if (n > 16777214) return null;
+        return '10.' + ((n >> 16) & 255) + '.' + ((n >> 8) & 255) + '.' + (n & 255);
+      }
+      if (n > 131070) return null;
+      return '198.' + (18 + ((n >> 16) & 1)) + '.' + ((n >> 8) & 255) + '.' + (n & 255);
+    }
+    function fakeV6(cls, n) {
+      var hi = Math.floor(n / 65536), lo = n % 65536;
+      return (cls === 'int' ? 'fd00::' : '2001:db8::') + (hi ? hi.toString(16) + ':' : '') + lo.toString(16);
+    }
+    function fakeMac(n) {
+      if (n > 16777215) return null;
+      return '02:00:00:' + hex2((n >> 16) & 255) + ':' + hex2((n >> 8) & 255) + ':' + hex2(n & 255);
+    }
+    function genIp(e) {
+      var o = e.original, v4 = isIPv4(o), cls = ipClass(o);
+      if (ipStyle === 'valid') {
+        return unique((v4 ? 'ip4-' : 'ip6-') + cls, function (n) {
+          return (v4 ? fakeV4(cls, n) : fakeV6(cls, n)) || ('ip-' + cls + '-' + pad(n));
+        });
+      }
+      if (!v4) return unique('ip6-' + cls, function (n) { return 'ip6-' + cls + '-' + pad(n); });
+      if (ipStyle === 'part') {
+        var p = o.split('.'), g = addGroup(cls, p[0] + '.' + p[1]);
+        if (g.fake === null) g.fake = unique('g-' + cls, function (n) { return 'ip-' + cls + '-' + pad2(n); });
+        e.group = g;
+        var cand = g.fake + '.' + p[2] + '.' + p[3];
+        usedFakes.add(lower(cand));
+        return cand;
+      }
+      return unique('ip-' + cls, function (n) { return 'ip-' + cls + '-' + pad(n); });
+    }
+    function generate(e) {
+      var o = e.original, kind = e.kind;
+      if (kind === 'ip' && (isIPv4(o) || isIPv6(o))) return genIp(e);
+      var prefix = PREFIX[kind] || 'value';
+      if (roleTags && (kind === 'host' || kind === 'user')) prefix += roleTag(kind, o);
+      if (kind === 'mac' && ipStyle === 'valid' && RE_MAC_FULL.test(o)) {
+        return unique('mac-valid', function (n) { return fakeMac(n) || ('mac-' + pad(n)); });
+      }
+      if (kind === 'domain' && ipStyle === 'valid') {
+        return unique('domain.example', function (n) { return 'domain-' + pad(n) + '.example'; });
+      }
+      return unique(prefix, function (n) { return prefix + '-' + pad(n); });
+    }
+
+    /* ----- values that stay readable on purpose ----- */
+
+    function lookTarget(t) {
+      var l = lower(t);
+      if (lookCache.has(l)) return lookCache.get(l);
+      var r = null;
+      if (l.length >= 5 && !keepSet.has(l)) {
+        for (var i = 0; i < LOOKALIKE.length; i++) {
+          var x = LOOKALIKE[i];
+          if (l !== x && Math.abs(l.length - x.length) <= 3 && similar(l, x) >= 0.85) { r = x; break; }
+        }
+      }
+      lookCache.set(l, r);
+      return r;
+    }
+    function noteLook(t, target) {
+      var l = lower(t), x = lookalikes.get(l);
+      if (!x) lookalikes.set(l, x = { value: t, target: target, count: 0 });
+      if (phase === APPLY) x.count++;
+    }
+    function underOrg(l) {
+      for (var i = 0; i < orgDomains.length; i++) {
+        var d = orgDomains[i];
+        if (l === d || (l.length > d.length && l.charCodeAt(l.length - d.length - 1) === 46 && l.slice(-d.length) === d)) return true;
+      }
+      return false;
+    }
+    function isExternal(t) {
+      if (!keepOther || !orgDomains.length || t.indexOf('.') <= 0 || isIPv4(t) || isIPv6(t)) return false;
+      return !underOrg(lower(t));
+    }
+    function noteExternal(t) {
+      if (phase !== APPLY) return;
+      var l = lower(t), x = keptExt.get(l);
+      if (!x) keptExt.set(l, x = { value: t, count: 0 });
+      x.count++;
+    }
+
+    /* ----- writing one value out ----- */
+
+    function renderEntry(e, orig) {
+      if (e.keep) { if (phase === APPLY) e.count++; return orig; }
+      if (e.fake === null) e.fake = generate(e);
+      if (phase === APPLY) { e.count++; if (e.group) e.group.count++; stats.replacements++; return e.fake; }
+      if (phase === QUIET) { e.ctx = true; if (e.group) e.group.ctx = true; return e.fake; }
+      if (phase === MARK_AFTER) return mark('s', e.fake);
+      return mark('s', orig);
+    }
+    function removedText(orig) {
+      if (phase === APPLY) { stats.secrets++; return REMOVED_TEXT; }
+      if (phase === QUIET) return REMOVED_TEXT;
+      if (phase === MARK_BEFORE) return mark('r', orig);
+      if (phase === MARK_AFTER) return mark('s', REMOVED_TEXT);
+      return orig;
+    }
+
+    /* One value that gets one stand-in. */
+    function atom(text, kind, weak) {
+      if (!text || isKept(text) || RE_STANDIN.test(text)) return text;
+      if (usedFakes.has(lower(text)) && !map.has(keyOf(text, kind))) return text;
+      if (kind === 'user' && lookOn) {
+        var lt = lookTarget(text);
+        if (lt) { noteLook(text, lt); return text; }
+      }
+      if (kind === 'domain' && isExternal(text)) { noteExternal(text); return text; }
+      var e = entryFor(text, kind, weak);
+      if (phase === COLLECT) return text;
+      return renderEntry(e, text);
+    }
+
+    /* Windows machine accounts are the computer name plus "$": keep them linked to the computer. */
+    function userAtom(t, weak) {
+      if (t.length > 1 && t.charCodeAt(t.length - 1) === 36 && !isKept(t)) return atom(t.slice(0, -1), 'host', weak) + '$';
+      return atom(t, 'user', weak);
+    }
+    function emailAtom(local, dom, weak) { return atom(local, 'user', weak) + '@' + atom(dom, 'domain', weak); }
+    function sidAtom(prefix, rid, weak) { return atom(prefix, 'sid', weak) + (rid ? '-' + rid : ''); }
+
+    /* A whole value. Splits the common compound forms so the parts stay linked. */
+    function swapString(v, kind, weak) {
+      var t = v.trim(), m;
+      if (!t || isKept(t)) return v;
+      if (isIPv4(t) || isIPv6(t)) return isNeutralIp(t) ? v : atom(t, 'ip', weak);
+      if (RE_MAC_FULL.test(t)) return isNeutralMac(t) ? v : atom(t, 'mac', weak);
+      if ((m = RE_SID_FULL.exec(t))) return sidAtom(m[1], m[2], weak);
+      if ((m = RE_EMAIL_FULL.exec(t))) return emailAtom(m[1], m[2], weak);
+      if ((m = /^(\d{1,3}(?:\.\d{1,3}){3}):(\d{1,5})$/.exec(t)) && isIPv4(m[1])) {
+        return (isNeutralIp(m[1]) ? m[1] : atom(m[1], 'ip', weak)) + ':' + m[2];
+      }
+      if (kind === 'ip') kind = 'host';
+      if (kind === 'user') {
+        if ((m = /^([^\\]+)(\\{1,2})([^\\]+)$/.exec(t))) return atom(m[1], 'domain', weak) + m[2] + userAtom(m[3], weak);
+        if ((m = /^([^@\s]+)@([^@\s]+)$/.exec(t))) return userAtom(m[1], weak) + '@' + atom(m[2], 'domain', weak);
+        return userAtom(t, weak);
+      }
+      if (kind === 'host') {
+        if (t.charCodeAt(0) === 92) {
+          var bs = /^\\+/.exec(t)[0];
+          return bs + swapString(t.slice(bs.length), 'host', weak);
+        }
+        if (isExternal(t)) { noteExternal(t); return v; }
+        if (RE_FQDN.test(t)) {
+          var i = t.indexOf('.');
+          return atom(t.slice(0, i), 'host', weak) + '.' + atom(t.slice(i + 1), 'domain', weak);
+        }
+      }
+      return atom(t, kind, weak);
+    }
+
+    /* ----- finding things inside text ----- */
+
+    function findKnown(low, out) {
+      var n = low.length, i = 0;
+      while (i <= n - 3) {
+        var c0 = low.charCodeAt(i);
+        if (pair[((c0 & 255) << 8) | (low.charCodeAt(i + 1) & 255)] &&
+            (!isWord(c0) || startsWord(low, i, isWord))) {
+          var lens = index.get(low.substring(i, i + 3));
+          if (lens) {
+            var hit = null;
+            for (var j = 0; j < lens.length; j++) {
+              var end = i + lens[j];
+              if (end > n) continue;
+              if (end < n && isWord(low.charCodeAt(end - 1)) && isWord(low.charCodeAt(end))) continue;
+              var e = known.get(low.substring(i, end));
+              if (e) { hit = e; break; }
+            }
+            if (hit) {
+              out.push({ start: i, end: i + hit.key.length, t: 'entry', e: hit });
+              i += hit.key.length;
+              continue;
+            }
+          }
+        }
+        i++;
+      }
+    }
+
+    function findIPv4(s, out) {
+      RE_IPV4_G.lastIndex = 0;
+      var m;
+      while ((m = RE_IPV4_G.exec(s))) {
+        var t = m[0], a = m.index, b = a + t.length;
+        var prev = a > 0 ? s.charCodeAt(a - 1) : 0, next = b < s.length ? s.charCodeAt(b) : 0;
+        if (prev && isWord(prev)) continue;
+        if (next && isWord(next)) continue;
+        if (prev === 46 && a > 1 && isDigit(s.charCodeAt(a - 2))) continue;
+        if (next === 46 && b + 1 < s.length && isDigit(s.charCodeAt(b + 1))) continue;
+        if (prev === 47 && a > 1 && isAlpha(s.charCodeAt(a - 2))) continue;   /* Chrome/120.0.0.0 */
+        if (!isIPv4(t) || isNeutralIp(t) || isKept(t)) continue;
+        out.push({ start: a, end: b, t: 'atom', v: t, k: 'ip' });
+      }
+    }
+
+    function groupBefore(s, sepPos) {
+      if (sepPos < 2) return false;
+      if (!isHex(s.charCodeAt(sepPos - 1)) || !isHex(s.charCodeAt(sepPos - 2))) return false;
+      return sepPos === 2 || !isWord(s.charCodeAt(sepPos - 3));
+    }
+    function groupAfter(s, sepPos) {
+      if (sepPos + 2 >= s.length) return false;
+      if (!isHex(s.charCodeAt(sepPos + 1)) || !isHex(s.charCodeAt(sepPos + 2))) return false;
+      return sepPos + 3 >= s.length || !isWord(s.charCodeAt(sepPos + 3));
+    }
+    function findMac(s, out) {
+      if (s.length < 17) return;
+      RE_MAC_G.lastIndex = 0;
+      var m;
+      while ((m = RE_MAC_G.exec(s))) {
+        var t = m[0], a = m.index, b = a + 17, sep = t.charAt(2), ok = true;
+        for (var i = 5; i < 17; i += 3) if (t.charAt(i) !== sep) { ok = false; break; }
+        if (ok && a > 0) {
+          var p = s.charCodeAt(a - 1);
+          if (isWord(p) || ((p === 58 || p === 45) && groupBefore(s, a - 1))) ok = false;
+        }
+        if (ok && b < s.length) {
+          var n = s.charCodeAt(b);
+          if (isWord(n) || ((n === 58 || n === 45) && groupAfter(s, b))) ok = false;
+        }
+        if (!ok) { RE_MAC_G.lastIndex = a + 1; continue; }
+        if (isNeutralMac(t) || isKept(t)) continue;
+        out.push({ start: a, end: b, t: 'atom', v: t, k: 'mac' });
+      }
+    }
+
+    function findIPv6(s, out) {
+      RE_V6_RUN.lastIndex = 0;
+      var m;
+      while ((m = RE_V6_RUN.exec(s))) {
+        var t = m[0], a = m.index, b = a + t.length;
+        if (t.indexOf(':') === t.lastIndexOf(':')) continue;
+        while (b > a && s.charCodeAt(b - 1) === 46) b--;
+        if (b - a >= 2 && s.charCodeAt(b - 1) === 58 && s.charCodeAt(b - 2) !== 58) b--;
+        if (s.charCodeAt(a) === 58 && s.charCodeAt(a + 1) !== 58) a++;
+        if (a > 0 && s.charCodeAt(a) !== 58 && isWord(s.charCodeAt(a - 1))) {
+          var c = s.indexOf(':', a);
+          if (c === -1 || c >= b) continue;
+          a = c + 1;
+        }
+        if (b < s.length && isWord(s.charCodeAt(b))) continue;
+        var cand = s.slice(a, b);
+        if (!/\d/.test(cand) || !isIPv6(cand) || isNeutralIp(cand) || isKept(cand)) continue;
+        out.push({ start: a, end: b, t: 'atom', v: cand, k: 'ip' });
+      }
+    }
+
+    function isLocalCode(c) { return isDigit(c) || isAlpha(c) || c === 46 || c === 95 || c === 37 || c === 43 || c === 45; }
+    function isDomainCode(c) { return isDigit(c) || isAlpha(c) || c === 45 || c === 46; }
+    function findEmails(s, out) {
+      var at = s.indexOf('@');
+      while (at !== -1) {
+        var a = at, minA = Math.max(0, at - 64);
+        while (a > minA && isLocalCode(s.charCodeAt(a - 1))) a--;
+        while (a < at && s.charCodeAt(a) === 46) a++;
+        var b = at + 1, maxB = Math.min(s.length, at + 254);
+        while (b < maxB && isDomainCode(s.charCodeAt(b))) b++;
+        while (b > at + 1 && (s.charCodeAt(b - 1) === 46 || s.charCodeAt(b - 1) === 45)) b--;
+        var whole = s.slice(a, b), mm = RE_EMAIL_FULL.exec(whole);
+        if (mm && whole.indexOf('..') === -1) {
+          out.push({ start: a, end: b, t: 'email', a: mm[1], b: mm[2] });
+          at = s.indexOf('@', b);
+        } else {
+          at = s.indexOf('@', at + 1);
+        }
+      }
+    }
+
+    /* "Account Name:  jdoe" in rendered Windows event messages. */
+    function findLabels(s, out) {
+      if (!RE_LABEL_HINT.test(s)) return;
+      RE_LABEL.lastIndex = 0;
+      var m;
+      while ((m = RE_LABEL.exec(s))) {
+        var v = m[3], vs = m.index + m[0].length - v.length;
+        var cut = v.search(RE_LABEL_CUT);
+        if (cut !== -1) v = v.slice(0, cut);
+        v = v.replace(/\s+$/, '');
+        RE_LABEL.lastIndex = vs + v.length;
+        if (!v || v === '-' || v.indexOf('=') !== -1 || /^[<%]/.test(v) || isKept(v)) continue;
+        var label = m[2].toLowerCase();
+        var k = /domain|realm/.test(label) ? 'domain' : /workstation|computer|client name|server name/.test(label) ? 'host' : 'user';
+        out.push({ start: vs, end: vs + v.length, t: 'swap', v: v, k: k });
+      }
+    }
+
+    /* <Data Name="TargetUserName">jdoe</Data> and <Computer>WS01</Computer> in Windows event XML. */
+    function findXml(s, out) {
+      if (s.indexOf('<Data') === -1 && s.indexOf('<Computer>') === -1) return;
+      var m;
+      RE_XMLDATA.lastIndex = 0;
+      while ((m = RE_XMLDATA.exec(s))) {
+        var v = m[3];
+        if (!v || v === '-') continue;
+        var r = keyRule(m[2]);
+        if (!r) continue;
+        var vs = m.index + m[0].length - 7 - v.length;
+        out.push(r.action === 'remove' ? { start: vs, end: vs + v.length, t: 'remove', v: v }
+          : { start: vs, end: vs + v.length, t: 'swap', v: v, k: r.kind });
+      }
+      RE_XMLCOMP.lastIndex = 0;
+      while ((m = RE_XMLCOMP.exec(s))) {
+        var cs = m.index + 10;
+        out.push({ start: cs, end: cs + m[1].length, t: 'swap', v: m[1], k: 'host' });
+      }
+    }
+
+    /* suser=jdoe dhost=ws01 user=... in CEF, syslog and URLs. */
+    function findKv(s, out) {
+      RE_KV.lastIndex = 0;
+      var m;
+      while ((m = RE_KV.exec(s))) {
+        var r = keyRule(m[2]);
+        if (!r) continue;
+        var v = m[3], vs = m.index + m[0].length - v.length;
+        if (v.charCodeAt(0) === 34 || v.charCodeAt(0) === 39) { v = v.slice(1, -1); vs++; }
+        if (!v || v === '-') continue;
+        out.push(r.action === 'remove' ? { start: vs, end: vs + v.length, t: 'remove', v: v }
+          : { start: vs, end: vs + v.length, t: 'swap', v: v, k: r.kind });
+      }
+    }
+
+    /* CN=Rina Velnik,OU=Finance,DC=corp,DC=local */
+    function findDn(s, out) {
+      if (!/\bDC=/i.test(s)) return;
+      var m;
+      RE_DC.lastIndex = 0;
+      while ((m = RE_DC.exec(s))) {
+        var whole = m[0].replace(/\s+$/, '');
+        var dom = whole.split(/[ ]*,[ ]*/).map(function (p) { return p.slice(3).trim(); }).filter(Boolean).join('.');
+        if (dom) out.push({ start: m.index + 3, end: m.index + whole.length, t: 'atom', v: dom, k: 'domain' });
+      }
+      RE_CNOU.lastIndex = 0;
+      while ((m = RE_CNOU.exec(s))) {
+        var raw = m[2].replace(/\s+$/, ''), val = raw.replace(/\\,/g, ',').trim();
+        if (!val || DN_KEEP.has(lower(val)) || isKept(val)) continue;
+        var ou = m[1].toUpperCase() === 'OU';
+        if (ou && keepOU) continue;
+        var st = m.index + 3;
+        out.push(ou ? { start: st, end: st + raw.length, t: 'atom', v: val, k: 'ou' }
+          : { start: st, end: st + raw.length, t: 'swap', v: val, k: 'user' });
+      }
+    }
+
+    /* CORP\jdoe */
+    function findDomUser(s, out) {
+      RE_DOMUSER.lastIndex = 0;
+      var m;
+      while ((m = RE_DOMUSER.exec(s))) {
+        var usr = m[4], end = m.index + m[0].length;
+        while (usr.length > 2 && usr.charCodeAt(usr.length - 1) === 46) { usr = usr.slice(0, -1); end--; }
+        var nx = end < s.length ? s.charCodeAt(end) : 0;
+        if (nx === 92 || nx === 47) continue;                    /* a folder path, not an account */
+        if (DOMUSER_SKIP.has(m[2]) || isKept(m[2])) continue;
+        out.push({ start: m.index + m[1].length, end: end, t: 'domuser', a: m[2], sep: m[3], b: usr });
+      }
+    }
+
+    /* \\fs01\share */
+    function findUnc(s, out) {
+      RE_UNC.lastIndex = 0;
+      var m;
+      while ((m = RE_UNC.exec(s))) {
+        var h = m[2].replace(/\.+$/, ''), st = m.index + m[1].length + 2;
+        if (h) out.push({ start: st, end: st + h.length, t: 'swap', v: h, k: 'host' });
+      }
+    }
+
+    /* C:\Users\jdoe\...  /home/jdoe/... */
+    function findProfiles(s, out) {
+      if (s.indexOf('\\') !== -1) scan(RE_WINPROF);
+      if (s.indexOf('/home/') !== -1 || s.indexOf('/Users/') !== -1) scan(RE_NIXPROF);
+      function scan(re) {
+        re.lastIndex = 0;
+        var m;
+        while ((m = re.exec(s))) {
+          var name = m[2], st = m.index + m[1].length;
+          if (PROFILE_SKIP.has(lower(name)) || isKept(name) || RE_STANDIN.test(name)) continue;
+          var sp = /^(.*[a-z].*)\.([A-Z][A-Z0-9-]{1,14}|\d{3})$/.exec(name);
+          out.push(sp ? { start: st, end: st + name.length, t: 'profile', a: sp[1], b: sp[2] }
+            : { start: st, end: st + name.length, t: 'user', v: name });
+        }
+      }
+    }
+
+    /* S-1-5-21-<domain>-<RID>: the domain part is hidden, the RID stays (500 = Administrator). */
+    function findSid(s, out) {
+      if (s.indexOf('-1-5-21-') === -1) return;
+      RE_SID_G.lastIndex = 0;
+      var m;
+      while ((m = RE_SID_G.exec(s))) {
+        var a = m.index, b = a + m[0].length;
+        if (a > 0 && (isWord(s.charCodeAt(a - 1)) || s.charCodeAt(a - 1) === 45)) continue;
+        if (b < s.length && isWord(s.charCodeAt(b))) continue;
+        var mm = RE_SID_FULL.exec(m[0]);
+        out.push({ start: a, end: b, t: 'sid', a: mm[1], b: mm[2] || '' });
+      }
+    }
+
+    /* Rapid7 resource names hold the customer's organisation ID. */
+    function findRrn(s, out) {
+      RE_RRN.lastIndex = 0;
+      var m;
+      while ((m = RE_RRN.exec(s))) out.push({ start: m.index, end: m.index + m[0].length, t: 'atom', v: m[0], k: 'id' });
+    }
+
+    function findOrg(s, out) {
+      orgRe.lastIndex = 0;
+      var m;
+      while ((m = orgRe.exec(s))) {
+        var st = m.index + m[1].length, end = st + m[2].length + m[3].length;
+        if (end + 1 < s.length && s.charCodeAt(end) === 46 && isWord(s.charCodeAt(end + 1))) {
+          out.push({ start: end - m[3].length, end: end, t: 'orgdom', a: '', b: m[3] });   /* login.company.example.evil.com */
+        } else {
+          out.push({ start: st, end: end, t: 'orgdom', a: m[2], b: m[3] });
+        }
+        if (m[0].length === 0) orgRe.lastIndex++;
+      }
+    }
+
+    function renderMatch(m, s) {
+      switch (m.t) {
+        case 'entry': return renderEntry(m.e, s.slice(m.start, m.end));
+        case 'atom': return atom(m.v, m.k, true);
+        case 'swap': return swapString(m.v, m.k, true);
+        case 'user': return userAtom(m.v, true);
+        case 'email': return emailAtom(m.a, m.b, true);
+        case 'domuser': return atom(m.a, 'domain', true) + m.sep + userAtom(m.b, true);
+        case 'sid': return sidAtom(m.a, m.b, true);
+        case 'remove': return removedText(m.v);
+        case 'profile': return userAtom(m.a, true) + '.' + (/^\d+$/.test(m.b) ? m.b : atom(m.b, 'domain', true));
+        case 'orgdom': return m.a ? swapString(m.a + m.b, 'host', true) : atom(m.b, 'domain', true);
+      }
+      return s.slice(m.start, m.end);
+    }
+
+    function cleanText(s) {
+      if (s.length < 3) return s;
+      var matches = [];
+      if (index && phase !== COLLECT) findKnown(lower(s), matches);
+      if (pat.windows) {
+        if (s.indexOf(':') !== -1) findLabels(s, matches);
+        if (s.indexOf('<') !== -1) findXml(s, matches);
+        if (s.indexOf('=') !== -1) { findKv(s, matches); findDn(s, matches); }
+        if (s.indexOf('\\') !== -1) { findDomUser(s, matches); findUnc(s, matches); }
+        findProfiles(s, matches);
+        findSid(s, matches);
+        if (s.indexOf('rrn:') !== -1) findRrn(s, matches);
+      }
+      if (orgRe) findOrg(s, matches);
+      if (pat.ipv4 && s.indexOf('.') !== -1) findIPv4(s, matches);
+      if (pat.mac) findMac(s, matches);
+      if (pat.ipv6 && s.indexOf(':') !== -1) findIPv6(s, matches);
+      if (pat.email && s.indexOf('@') !== -1) findEmails(s, matches);
+      if (!matches.length) return s;
+      if (matches.length > 1) matches.sort(byPos);
+      var out = '', pos = 0, i, m;
+      if (phase === COLLECT) {
+        for (i = 0; i < matches.length; i++) { m = matches[i]; if (m.start < pos) continue; renderMatch(m, s); pos = m.end; }
+        return s;
+      }
+      for (i = 0; i < matches.length; i++) {
+        m = matches[i];
+        if (m.start < pos) continue;
+        out += s.slice(pos, m.start) + renderMatch(m, s);
+        pos = m.end;
+      }
+      return out + s.slice(pos);
+    }
+
+    /* Text is cut into pieces: plain strings still get cleaned, {lit} pieces are already final. */
+    function splitSegs(segs, re, fn) {
+      var out = null;
+      for (var i = 0; i < segs.length; i++) {
+        var seg = segs[i];
+        if (typeof seg !== 'string' || seg.length < 4) { if (out) out.push(seg); continue; }
+        re.lastIndex = 0;
+        var m, pos = 0, local = null;
+        while ((m = re.exec(seg))) {
+          if (m[0].length === 0) { re.lastIndex++; continue; }
+          var r = fn(m, seg);
+          if (!r || r.start < pos) continue;
+          if (!local) local = [];
+          if (r.start > pos) local.push(seg.slice(pos, r.start));
+          for (var j = 0; j < r.parts.length; j++) local.push(r.parts[j]);
+          pos = r.end;
+        }
+        if (local) {
+          if (pos < seg.length) local.push(seg.slice(pos));
+          if (!out) out = segs.slice(0, i);
+          for (var k = 0; k < local.length; k++) out.push(local[k]);
+        } else if (out) {
+          out.push(seg);
+        }
+      }
+      return out || segs;
+    }
+    function secretFn(m) {
+      var secret = m[m.length - 1];
+      if (!secret || secret === REMOVED_TEXT) return null;
+      var st = m.index + m[0].length - secret.length, q = secret.charCodeAt(0);
+      if ((q === 34 || q === 39) && secret.length >= 2 && secret.charCodeAt(secret.length - 1) === q) {
+        secret = secret.slice(1, -1); st++;                     /* keep the quotes: "[REMOVED]" */
+        if (!secret) return null;
+      }
+      return { start: st, end: st + secret.length, parts: [{ lit: removedText(secret) }] };
+    }
+    function decodeFn(m, seg) {
+      var text = decodeUtf16(m[5]);
+      if (text === null) return null;
+      var st = m.index + m[1].length + m[2].length + m[3].length, end = m.index + m[0].length, parts;
+      if (phase === APPLY) stats.decoded++;
+      if (phase === COLLECT) parts = [text];
+      else if (phase === MARK_BEFORE) parts = [{ lit: mark('s', seg.slice(st, end)) }];
+      else if (phase === MARK_AFTER) parts = [{ lit: mark('s', '[decoded: ') }, text, { lit: mark('s', ']') }];
+      else parts = [{ lit: '[decoded: ' }, text, { lit: ']' }];
+      return { start: st, end: end, parts: parts };
+    }
+
+    function cleanString(s) {
+      if (s.length < 3) return s;
+      var segs = null;
+      if (pat.decode && s.length >= 24 && /[-\/][eE]/.test(s)) segs = splitSegs([s], RE_ENC, decodeFn);
+      if (pat.secrets && RE_SECRET_HINT.test(s)) {
+        segs = segs || [s];
+        for (var i = 0; i < SECRET_RES.length; i++) segs = splitSegs(segs, SECRET_RES[i], secretFn);
+      }
+      if (!segs || (segs.length === 1 && typeof segs[0] === 'string')) return cleanText(segs ? segs[0] : s);
+      var out = '';
+      for (var j = 0; j < segs.length; j++) out += typeof segs[j] === 'string' ? cleanText(segs[j]) : segs[j].lit;
+      return phase === COLLECT ? s : out;
+    }
+
+    function checkKept(s, path) {
+      if (!index || s.length < 3) return;
+      var matches = [];
+      findKnown(lower(s), matches);
+      if (!matches.length) return;
+      var l = leftovers.get(path);
+      if (!l) { l = { path: path, count: 0, examples: [] }; leftovers.set(path, l); }
+      l.count += matches.length;
+      for (var i = 0; i < matches.length && l.examples.length < 3; i++) {
+        var o = matches[i].e.original;
+        if (l.examples.indexOf(o) === -1) l.examples.push(o);
+      }
+    }
+
+    /* ----- walking the records ----- */
+
+    function removeLeaf(node) {
+      if (phase === COLLECT) return node;
+      if (phase === APPLY) { stats.removed++; return markRemoved ? REMOVED_TEXT : REMOVED; }
+      if (phase === QUIET) return REMOVED;
+      if (phase === MARK_AFTER) return markRemoved ? mark('s', REMOVED_TEXT) : REMOVED;
+      return typeof node === 'string' ? mark('r', node) : mark('R', JSON.stringify(node));
+    }
+
+    /* JSON written inside a text field (Rapid7 "message"): handled field by field, then written back as text. */
+    function nested(inner, path, orig) {
+      nest++;
+      var r;
+      try { r = phase === COLLECT ? collectWalk(inner, path, null) : walk(inner, path, null); } finally { nest--; }
+      if (phase === COLLECT) return orig;
+      if (r === REMOVED) r = Array.isArray(inner) ? [] : {};
+      if (phase === MARK_BEFORE || phase === MARK_AFTER) return r;
+      return JSON.stringify(r);
+    }
+
+    function leaf(node, path, hint) {
+      var rule = rules.get(path), t = typeof node;
+      var action = rule ? rule.action : (t === 'string' ? 'clean' : 'keep');
+      if (action === 'remove') return removeLeaf(node);
+      if (t === 'string' && (action === 'swap' || action === 'clean') && nest < 3 && looksJson(node)) {
+        var inner = parseJsonValue(node);
+        if (inner) return nested(inner, path + '{}', node);
+      }
+      if (action === 'swap') {
+        if (t === 'string') return swapString(node, rule.kind || 'other', false);
+        if (t === 'number') {
+          var r = swapString(String(node), rule.kind || 'other', false);
+          return phase === COLLECT ? node : r;
+        }
+        return node;
+      }
+      if (action === 'clean') {
+        if (t !== 'string') return node;
+        return hint ? swapString(node, hint, false) : cleanString(node);
+      }
+      if (phase === APPLY && t === 'string') checkKept(node, path);
+      return node;
+    }
+
+    /* {"var": "USERNAME", "val": "jdoe"} environment variables of a process. */
+    function envKind(node) {
+      var v = node['var'];
+      if (typeof v !== 'string' || !(hasOwn.call(node, 'val') || hasOwn.call(node, 'parent_val'))) return null;
+      v = v.toLowerCase();
+      return hasOwn.call(ENV_KIND, v) ? ENV_KIND[v] : null;
+    }
+
+    function noteUserIps(node) {
+      var ingress = false;
+      for (var i = 0; i < INGRESS_MARK.length; i++) if (hasOwn.call(node, INGRESS_MARK[i])) ingress = true;
+      if (!ingress && hasOwn.call(node, 'event_type') && typeof node.event_type === 'string' && /^(ingress|vpn)/i.test(node.event_type)) ingress = true;
+      if (!ingress) return;
+      for (var j = 0; j < USER_IP_KEYS.length; j++) {
+        var k = USER_IP_KEYS[j];
+        if (hasOwn.call(node, k) && typeof node[k] === 'string') {
+          var v = node[k].trim();
+          if (isIPv4(v) || isIPv6(v)) userIps.add(lower(v));
+        }
+      }
+    }
+
+    function walk(node, path, hint) {
+      if (node === null || typeof node !== 'object') return leaf(node, path, hint);
+      if (Array.isArray(node)) {
+        var p = path + '[]', arr = [];
+        for (var i = 0; i < node.length; i++) {
+          var r = walk(node[i], p, null);
+          if (r !== REMOVED) arr.push(r);
+        }
+        return arr;
+      }
+      var out = Object.create(null), kept = 0, removedAny = false, env = envKind(node);
+      for (var k in node) {
+        if (!hasOwn.call(node, k)) continue;
+        var v = walk(node[k], path ? path + '.' + k : k, env && (k === 'val' || k === 'parent_val') ? env : null);
+        if (v === REMOVED) removedAny = true; else { out[k] = v; kept++; }
+      }
+      return removedAny && kept === 0 ? REMOVED : out;
+    }
+
+    function collectWalk(node, path, hint) {
+      if (node === null || typeof node !== 'object') { leaf(node, path, hint); return; }
+      if (Array.isArray(node)) {
+        var p = path + '[]';
+        for (var i = 0; i < node.length; i++) collectWalk(node[i], p, null);
+        return;
+      }
+      if (keepPublic) noteUserIps(node);
+      var env = envKind(node);
+      for (var k in node) {
+        if (hasOwn.call(node, k)) collectWalk(node[k], path ? path + '.' + k : k, env && (k === 'val' || k === 'parent_val') ? env : null);
+      }
+    }
+
+    /* ----- reports ----- */
+
+    function mappings() {
+      var out = [];
+      map.forEach(function (e) {
+        if (e.fake === null || keepSet.has(e.key) || (e.keep && !e.loaded)) return;
+        if (!e.count && !e.loaded && !e.ctx && e.src !== 'word') return;
+        out.push({ type: e.kind, original: e.original, replacement: e.fake, count: e.keep ? 0 : e.count, loaded: e.loaded });
+      });
+      groups.forEach(function (g) {
+        if (g.fake === null || (!g.count && !g.loaded && !g.ctx)) return;
+        out.push({ type: 'ipgroup', original: g.original, replacement: g.fake, count: g.count, loaded: g.loaded });
+      });
+      return out;
+    }
+
+    function usedEntry(k) {
+      var e = map.get(lower(k)) || map.get(macKey(k));
+      return e && e.count > 0 && (e.fake !== null || e.keep) ? e : null;
+    }
+
+    function subnetToken(net, len) {
+      var mask = maskOf(len), base = (ipToInt(net) & mask) >>> 0, members = [];
+      map.forEach(function (e) {
+        if (e.kind === 'ip' && e.count > 0 && isIPv4(e.original) && ((ipToInt(e.original) & mask) >>> 0) === base) members.push(e);
+      });
+      if (!members.length) return null;
+      var hidden = members.filter(function (e) { return !e.keep; });
+      if (!hidden.length) return intToIp(base) + '/' + len;
+      if (ipStyle === 'part') {
+        var o = intToIp(base).split('.');
+        if (len >= 16) {
+          var g = groups.get(ipClass(hidden[0].original) + ':' + o[0] + '.' + o[1]);
+          if (g && g.fake) { g.ctx = true; return g.fake + '.' + o[2] + '.' + o[3] + '/' + len; }
+        }
+        var gs = [];
+        hidden.forEach(function (e) { if (e.group && gs.indexOf(e.group.fake) === -1) { gs.push(e.group.fake); e.group.ctx = true; } });
+        if (gs.length) return gs.map(function (x) { return x + '.*.*'; }).join(', ');
+      }
+      var fakes = hidden.map(function (e) { return e.fake; });
+      return fakes.slice(0, 12).join(', ') + (fakes.length > 12 ? ' and ' + (fakes.length - 12) + ' more' : '');
+    }
+
+    function lookupContext(key) {
+      var k = String(key).trim().replace(/^(ou|cn)=/i, '');
+      var cidr = /^(\d{1,3}(?:\.\d{1,3}){3})\/(\d{1,2})$/.exec(k);
+      if (cidr) return isIPv4(cidr[1]) && +cidr[2] <= 32 ? subnetToken(cidr[1], +cidr[2]) : null;
+      var e = usedEntry(k);
+      if (!e && k.indexOf('\\') > 0) e = usedEntry(k.slice(k.lastIndexOf('\\') + 1));
+      if (!e && k.indexOf('@') > 0) e = usedEntry(k.slice(0, k.indexOf('@')));
+      if (!e && RE_FQDN.test(k) && !isIPv4(k)) e = usedEntry(k.slice(0, k.indexOf('.')));
+      if (!e) return null;
+      if (e.keep) return e.original;
+      e.ctx = true;
+      return e.fake;
+    }
+
+    function entities() {
+      var lines = [], unmatched = [], saved = phase;
+      phase = QUIET;
+      try {
+        contextItems.forEach(function (c) {
+          var tok = lookupContext(c.key);
+          if (!tok) { unmatched.push(c.key); return; }
+          lines.push('- ' + tok + ': ' + cleanString(String(c.desc)));
+        });
+      } finally { phase = saved; }
+      return { lines: lines, unmatched: unmatched };
+    }
+
+    function aiContext() {
+      var ent = entities();
+      var has = {}, tags = [], ip = {};
+      map.forEach(function (e) {
+        if (!(e.count > 0) || e.keep || !e.fake) return;
+        has[e.kind] = true;
+        if (e.kind === 'host' || e.kind === 'user') {
+          var mm = /^(?:host|user)((?:-[a-z]+)*)-\d+$/.exec(e.fake);
+          if (mm && mm[1]) mm[1].slice(1).split('-').forEach(function (t) { var k = e.kind + '-' + t; if (tags.indexOf(k) === -1) tags.push(k); });
+        }
+        if (e.kind === 'ip') {
+          if (/^ip-(?:int|ext)-\d+\.\d+\.\d+$/.test(e.fake)) ip.part = true;
+          else if (/^ip6-/.test(e.fake)) ip.v6 = true;
+          else if (/^ip-(?:int|ext)-\d+$/.test(e.fake)) ip.label = true;
+          else ip.valid = true;
+        }
+      });
+
+      var L = [];
+      L.push('How to read these logs');
+      L.push('The logs below are pseudonymized: real names and addresses were replaced with stand-ins. A stand-in always means the same real value in every event, so you can follow one user, computer or address across events.');
+      L.push('');
+      L.push('Stand-ins:');
+      if (has.user) L.push('- user-001: a user account.');
+      if (has.host) L.push('- host-001: a computer.');
+      if (has.domain) L.push('- domain-001: a domain name.');
+      if (ip.part) L.push('- ip-int-01.5.17 and ip-ext-01.124.121: an internal and a public IPv4 address. Only the first two numbers are hidden: ip-int-01 always stands for the same first two numbers, and the last two numbers are real. So ip-int-01.5.17 and ip-int-01.5.80 are in the same /24 subnet.');
+      if (ip.label) L.push('- ip-int-001 and ip-ext-001: an internal and a public IP address.');
+      if (ip.v6) L.push('- ip6-int-001 and ip6-ext-001: an internal and a public IPv6 address.');
+      if (ip.valid) L.push('- Addresses starting with 10. or fd00:: are made up and replace internal addresses. Addresses starting with 198.18., 198.19. or 2001:db8:: are made up and replace public addresses.');
+      if (has.mac) L.push(ipStyle === 'valid' ? '- MAC addresses starting with 02:00:00 are made up.' : '- mac-001: a MAC address.');
+      if (has.sid) L.push('- sid-001-1104: a Windows account SID. sid-001 hides the domain part. The last number (the RID) is real: 500 is the built-in Administrator and 512 is Domain Admins.');
+      if (has.id) L.push('- id-001: an ID, for example of a device, an account or a cloud resource.');
+      if (has.org) L.push('- org-001: the name of an organisation.');
+      if (has.ou) L.push('- ou-001: an Active Directory organisational unit.');
+      if (has.term) L.push('- term-001: another hidden word.');
+      if (has.other) L.push('- value-001: another hidden value.');
+      if (stats.secrets || (markRemoved && stats.removed)) L.push('- [REMOVED]: a password, token or other value was removed.');
+      if (stats.decoded) L.push('- [decoded: ...]: a PowerShell -EncodedCommand, decoded so you can read it.');
+
+      if (tags.length) {
+        L.push('');
+        L.push('Role tags in the stand-ins (taken from the real names):');
+        tags.sort().forEach(function (t) {
+          if (!hasOwn.call(TAG_LEGEND, t)) return;
+          var env = t === 'host-prod' || t === 'host-test';
+          L.push('- ' + (env ? '...-' + t.slice(5) + '-...' : t + '-...') + ': ' + TAG_LEGEND[t]);
+        });
+      }
+
+      var looks = [];
+      lookalikes.forEach(function (x) { if (x.count) looks.push('"' + x.value + '" (like "' + x.target + '")'); });
+      var anyPublic = false;
+      map.forEach(function (e) { if (e.keep && e.count) anyPublic = true; });
+      if (looks.length || anyPublic || keptExt.size) {
+        L.push('');
+        L.push('Left readable on purpose:');
+        if (anyPublic) L.push('- Public IP addresses are real, except the home addresses of our own users in VPN and remote-access logins.');
+        if (keptExt.size) L.push('- Domain names outside our organisation are real.');
+        if (looks.length) L.push('- These account names are real because they imitate built-in accounts: ' + looks.join(', ') + '.');
+      }
+
+      if (ent.lines.length) {
+        L.push('');
+        L.push('What we know about some of them:');
+        for (var i = 0; i < ent.lines.length; i++) L.push(ent.lines[i]);
+      }
+      L.push('');
+      L.push('When you mention a user, computer or address in your answer, write its stand-in exactly as it appears in the logs.');
+      return { text: L.join('\n') + '\n', entities: ent.lines.length, unmatched: ent.unmatched };
+    }
+
+    return {
+      collect: function (doc) { phase = COLLECT; collectWalk(doc, '', null); },
+      finalize: function () {
+        if (keepPublic) {
+          map.forEach(function (e) {
+            if (e.kind === 'ip' && (isIPv4(e.original) || isIPv6(e.original)) && ipClass(e.original) === 'ext' && !userIps.has(e.key)) e.keep = true;
+          });
+        }
+        map.forEach(function (e) { if (!e.keep && e.fake === null) e.fake = generate(e); });
+        index = new Map(); known = new Map(); pair = new Uint8Array(65536);
+        var sets = new Map();
+        map.forEach(function (e) {
+          var k = e.key;
+          if (e.keep || k.length < 3 || /^\d+$/.test(k) || keepSet.has(k)) return;
+          if (!e.src && TEXT_SKIP.has(k)) return;
+          known.set(k, e);
+          var b = k.substring(0, 3), set = sets.get(b);
+          if (!set) { set = new Set(); sets.set(b, set); }
+          set.add(k.length);
+          pair[((k.charCodeAt(0) & 255) << 8) | (k.charCodeAt(1) & 255)] = 1;
+        });
+        sets.forEach(function (set, b) { index.set(b, Array.from(set).sort(function (x, y) { return y - x; })); });
+        phase = APPLY;
+      },
+      apply: function (doc) {
+        phase = APPLY;
+        var r = walk(doc, '', null);
+        return r === REMOVED ? {} : r;
+      },
+      preview: function (doc, basePath) {
+        phase = MARK_BEFORE;
+        var b = walk(doc, basePath || '', null);
+        phase = MARK_AFTER;
+        var a = walk(doc, basePath || '', null);
+        phase = APPLY;
+        return { before: b === REMOVED ? {} : b, after: a === REMOVED ? {} : a };
+      },
+      aiContext: aiContext,
+      mappings: mappings,
+      stats: stats,
+      leftovers: leftovers,
+      lookalikes: function () {
+        var out = [];
+        lookalikes.forEach(function (x) { if (x.count) out.push(x); });
+        return out;
+      },
+      keptExternal: function () {
+        var out = [];
+        keptExt.forEach(function (x) { out.push(x); });
+        return out.sort(function (a, b) { return b.count - a.count; });
+      },
+      keptPublic: function () {
+        var n = 0, uses = 0;
+        map.forEach(function (e) { if (e.keep && e.count) { n++; uses += e.count; } });
+        var swappedUsers = 0;
+        userIps.forEach(function (k) { var e = map.get(k); if (e && e.count) swappedUsers++; });
+        return { distinct: n, uses: uses, userIps: swappedUsers };
+      }
+    };
+  }
+
+  /* ---------- putting real names back ---------- */
+
+  var RE_TOKEN_G = /(^|[^A-Za-z0-9_])((?:user|host|domain|ip6?|mac|id|org|ou|sid|term|value)(?:-[a-z]+)*-\d{2,}(?:\.\d{1,3}){0,2})(?![A-Za-z0-9_])/gi;
+
+  function reverse(text, list) {
+    var known = new Map(), index = new Map(), pair = new Uint8Array(65536);
+    (list || []).forEach(function (m) {
+      if (!m || typeof m.original !== 'string' || typeof m.replacement !== 'string' || !m.original) return;
+      var k = lower(m.replacement);
+      if (k.length < 3 || known.has(k)) return;
+      known.set(k, m);
+      var b = k.substring(0, 3), arr = index.get(b);
+      if (!arr) index.set(b, arr = []);
+      if (arr.indexOf(k.length) === -1) arr.push(k.length);
+      pair[((k.charCodeAt(0) & 255) << 8) | (k.charCodeAt(1) & 255)] = 1;
+    });
+    index.forEach(function (arr) { arr.sort(function (x, y) { return y - x; }); });
+
+    var low = lower(text), n = low.length, segs = [], pos = 0, i = 0, restored = 0, distinct = new Set();
+    while (i <= n - 3) {
+      if (pair[((low.charCodeAt(i) & 255) << 8) | (low.charCodeAt(i + 1) & 255)] && startsWord(low, i, isTokChar)) {
+        var lens = index.get(low.substring(i, i + 3)), hit = null, hitEnd = 0;
+        if (lens) {
+          for (var j = 0; j < lens.length; j++) {
+            var end = i + lens[j];
+            if (end > n || (end < n && isTokChar(low.charCodeAt(end)))) continue;
+            var m = known.get(low.substring(i, end));
+            if (m) { hit = m; hitEnd = end; break; }
+          }
+        }
+        if (hit) {
+          if (i > pos) segs.push({ t: text.slice(pos, i) });
+          segs.push({ t: hit.original, was: text.slice(i, hitEnd) });
+          restored++;
+          distinct.add(hit.original);
+          pos = i = hitEnd;
+          continue;
+        }
+      }
+      i++;
+    }
+    if (pos < text.length) segs.push({ t: text.slice(pos) });
+
+    var unknown = [];
+    segs.forEach(function (s) {
+      if (s.was) return;
+      RE_TOKEN_G.lastIndex = 0;
+      var mm;
+      while ((mm = RE_TOKEN_G.exec(s.t)) && unknown.length < 20) {
+        if (unknown.indexOf(mm[2]) === -1) unknown.push(mm[2]);
+      }
+    });
+    return {
+      text: segs.map(function (s) { return s.t; }).join(''),
+      segments: segs, restored: restored, distinct: distinct.size, unknown: unknown
+    };
+  }
+
+  /* "dc01 = Primary domain controller" lines; # starts a comment. */
+  function parseContext(text) {
+    var out = [];
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      line = line.trim();
+      if (!line || line.charAt(0) === '#') return;
+      var i = line.indexOf(' = '), k, d;
+      if (i !== -1) { k = line.slice(0, i); d = line.slice(i + 3); }
+      else { i = line.indexOf('='); if (i <= 0) return; k = line.slice(0, i); d = line.slice(i + 1); }
+      k = k.trim(); d = d.trim();
+      if (k && d) out.push({ key: k, desc: d });
+    });
+    return out;
+  }
+
+  /* ---------- output helpers ---------- */
+
+  function escapeHtml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  /* Pretty JSON as safe HTML, with swapped values in <mark> and removed ones in <del>. */
+  function markedHtml(doc) {
+    var txt = escapeHtml(JSON.stringify(doc, null, 2));
+    txt = txt.replace(/"\uE000R([^\uE001]*)\uE001"/g, function (_, x) { return '<del>' + x + '</del>'; });
+    txt = txt.replace(/\uE000([sRr])([^\uE001]*)\uE001/g, function (_, c, x) {
+      return c === 's' ? '<mark>' + x + '</mark>' : '<del>' + x + '</del>';
+    });
+    return txt.replace(/[\uE000\uE001]/g, '');
+  }
+
+  function csvCell(v) {
+    var s = String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;      /* stop spreadsheets from running log text as a formula */
+    if (/[",\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  function toCsv(mappings) {
+    var lines = ['type,original,stand_in,times_used'];
+    for (var i = 0; i < mappings.length; i++) {
+      var m = mappings[i];
+      lines.push([csvCell(m.type), csvCell(m.original), csvCell(m.replacement), m.count || 0].join(','));
+    }
+    return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  }
+
+  return {
+    KINDS: KINDS, TYPE_LABEL: TYPE_LABEL, TYPE_ORDER: TYPE_ORDER, DEFAULT_KEEP: DEFAULT_KEEP,
+    parseInput: parseInput, serializeDoc: serializeDoc, findRecords: findRecords,
+    discover: discover, suggest: suggest, keyRule: keyRule,
+    createEngine: createEngine, reverse: reverse, parseContext: parseContext,
+    markedHtml: markedHtml, escapeHtml: escapeHtml, toCsv: toCsv,
+    isIPv4: isIPv4, isIPv6: isIPv6, decodeUtf16: decodeUtf16
+  };
+})();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = Core;
+
+</script>
+<script>
+/* Log Pseudonymizer: the page. Every piece of log text goes into the page as text, never as HTML. */
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function fmt(n) { return Number(n).toLocaleString('en-US'); }
+  function fmtSize(b) {
+    if (b < 1024) return b + ' bytes';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    return (b / 1048576).toFixed(1) + ' MB';
+  }
+  function count(n, one, many) { return fmt(n) + ' ' + (n === 1 ? one : many); }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
+  function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function listWithMore(items, max) {
+    return items.slice(0, max).join(', ') + (items.length > max ? ' and ' + fmt(items.length - max) + ' more' : '');
+  }
+  var hasOwn = Object.prototype.hasOwnProperty;
+
+  var ACTIONS = ['swap', 'clean', 'keep', 'remove'];
+  var ACTION_LABEL = { swap: 'Swap', clean: 'Clean', keep: 'Keep', remove: 'Remove' };
+  var KIND_OPTION = { user: 'user', host: 'computer', domain: 'domain', ip: 'IP address', mac: 'MAC address', id: 'ID', org: 'organisation', other: 'other' };
+  var ROW_LIMIT = 400, LIST_LIMIT = 300, PREVIEW_LIMIT = 50;
+  var COPY_LIMIT = 25 * 1048576, SIZE_LIMIT = 450 * 1048576;
+  var SESSION_FORMAT = 'log-pseudonymizer-swap-list';
+  var OLD_FORMATS = ['log-anonymizer-swap-list'];
+
+  var st = {
+    mode: 'anon', step: 'open',
+    name: '', size: 0, parsed: null, fields: null, rules: new Map(), records: null,
+    session: null, sessionName: '', revList: null, revResult: null,
+    filter: 'all', query: '', showAll: false,
+    result: null, running: false, pv: 0, listQuery: '', lastText: null
+  };
+
+  /* ---------- reading files ---------- */
+
+  function readBytes(file) {
+    if (file.arrayBuffer) return file.arrayBuffer();
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+      r.readAsArrayBuffer(file);
+    });
+  }
+  /* Windows tools often save logs as UTF-16. Look at the first bytes to tell. */
+  function decode(buf) {
+    var b = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)), enc = 'utf-8';
+    if (b[0] === 0xFF && b[1] === 0xFE) enc = 'utf-16le';
+    else if (b[0] === 0xFE && b[1] === 0xFF) enc = 'utf-16be';
+    else if (b.length === 4 && b[0] !== 0 && b[1] === 0 && b[2] !== 0 && b[3] === 0) enc = 'utf-16le';
+    else if (b.length === 4 && b[0] === 0 && b[1] !== 0 && b[2] === 0 && b[3] !== 0) enc = 'utf-16be';
+    var t = new TextDecoder(enc).decode(buf);
+    return t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t;
+  }
+  function unpack(buf) {
+    var b = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+    if (b[0] !== 0x1F || b[1] !== 0x8B) return buf;
+    if (typeof DecompressionStream === 'undefined') throw new Error('NOGZIP');
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  function tooBig(bytes) {
+    return 'This file is ' + fmtSize(bytes) + ', which is more than a browser can read in one piece. Split it into files under about 400 MB and do them one at a time. Load the swap list from the first one before you do the others, so the stand-ins stay the same.';
+  }
+  function isSession(o) {
+    return !!o && typeof o === 'object' && (o.format === SESSION_FORMAT || OLD_FORMATS.indexOf(o.format) !== -1) && Array.isArray(o.mappings);
+  }
+
+  /* ---------- moving between the steps ---------- */
+
+  var STEPS = ['open', 'fields', 'run', 'results'];
+  function reachable(name) {
+    if (name === 'open') return true;
+    if (name === 'fields' || name === 'run') return !!st.parsed;
+    return !!st.result;
+  }
+  function go(name) {
+    if (!reachable(name)) return;
+    st.step = name;
+    STEPS.forEach(function (k) { $('step-' + k).hidden = k !== name; });
+    updateRail();
+    var top = document.querySelector('.workspace');
+    if (top && top.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
+    var h = $('step-' + name).querySelector('h1');
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  }
+  function updateRail() {
+    var cur = STEPS.indexOf(st.step);
+    STEPS.forEach(function (k, i) {
+      var b = $('go-' + k);
+      b.disabled = !reachable(k);
+      if (k === st.step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      b.classList.toggle('done', reachable(k) && i < cur && (k !== 'results'));
+      b.classList.toggle('stale', k === 'results' && !!st.result && $('step-results').classList.contains('stale'));
+    });
+    $('sub-open').textContent = st.parsed ? st.name : 'JSON or a SIEM export';
+    if (st.parsed) {
+      var c = counts();
+      $('sub-fields').textContent = fmt(c.swap) + ' swap, ' + fmt(c.clean) + ' clean, ' + fmt(c.remove) + ' remove';
+    } else {
+      $('sub-fields').textContent = 'What happens to each field';
+    }
+    $('sub-results').textContent = !st.result ? 'Files and swap list'
+      : $('step-results').classList.contains('stale') ? 'Out of date: create again' : 'Ready';
+  }
+  function counts() {
+    var c = { all: 0, swap: 0, clean: 0, keep: 0, remove: 0 };
+    st.rules.forEach(function (r) { c.all++; c[r.action]++; });
+    return c;
+  }
+
+  /* ---------- step 1: opening a log ---------- */
+
+  function showError(msg, offerReverse) {
+    var box = $('open-error');
+    box.textContent = '';
+    box.hidden = !msg;
+    if (!msg) return;
+    box.appendChild(el('p', null, msg));
+    if (offerReverse) {
+      var p = el('p');
+      p.appendChild(document.createTextNode('Is this an answer from an AI chat? '));
+      var b = el('button', 'linkbtn', 'Put the real names back into it');
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        $('rev-input').value = st.lastText || '';
+        st.lastText = null;
+        showError('');
+        setMode('rev');
+      });
+      p.appendChild(b);
+      box.appendChild(p);
+    }
+  }
+  function setBusy(msg) {
+    $('busy').hidden = !msg;
+    $('busy').textContent = msg || '';
+  }
+
+  function openFile(file) {
+    go('open');
+    showError('');
+    if (file.size > SIZE_LIMIT) { showError(tooBig(file.size)); return; }
+    setBusy('Reading ' + file.name + '…');
+    readBytes(file).then(unpack).then(function (buf) {
+      if (buf.byteLength > SIZE_LIMIT) { showError(tooBig(buf.byteLength)); return null; }
+      var text = decode(buf), size = buf.byteLength;
+      buf = null;
+      return tick().then(function () { loadText(text, file.name.replace(/\.gz$/i, ''), size); });
+    }).catch(function (e) {
+      if (e && e.message === 'NOGZIP') showError('This file is gzip-compressed and this browser cannot unpack it. Unpack it first, or open this page in a current version of Chrome, Edge or Firefox.');
+      else showError('This file could not be read. ' + ((e && e.message) || ''));
+    }).then(function () { setBusy(''); });
+  }
+
+  function loadText(text, name, size) {
+    var parsed;
+    try { parsed = Core.parseInput(text); }
+    catch (e) {
+      st.lastText = !/^\s*[\[{]/.test(text.slice(0, 200)) && text.length < 5e6 ? text : null;
+      showError(e.message + ' Open a file that holds JSON records: one JSON array, or one record per line.', !!st.lastText);
+      return;
+    }
+    if (parsed.format === 'json-object' && isSession(parsed.docs[0])) { applySession(parsed.docs[0], name); return; }
+
+    var fields = Core.discover(parsed.docs);
+    if (!fields.size) { showError('This file has no records with values in them.'); return; }
+
+    st.name = name; st.size = size; st.parsed = parsed; st.fields = fields;
+    var inner = parsed.format === 'json-object' ? Core.findRecords(parsed.docs[0]) : null;
+    st.records = inner || { label: '', path: '', items: parsed.docs };
+    st.rules = new Map();
+    fields.forEach(function (f, path) {
+      var s = Core.suggest(f);
+      st.rules.set(path, { action: s.action, kind: s.kind, why: s.why });
+    });
+    if (st.session) applySessionRules();
+    st.filter = 'all'; st.query = ''; st.showAll = false;
+    $('field-search').value = '';
+    var nestedAny = false;
+    fields.forEach(function (f, path) { if (path.indexOf('{}') !== -1) nestedAny = true; });
+    $('nested-hint').hidden = !nestedAny;
+    clearResult();
+    renderFileInfo();
+    renderFilters();
+    renderFields();
+    renderRunButton();
+    go('fields');
+  }
+
+  function single() { return st.parsed.format === 'json-object' && !st.records.label; }
+
+  function renderFileInfo() {
+    var p = st.parsed, n = p.docs.length;
+    $('drop').hidden = true;
+    $('fileinfo').hidden = false;
+    $('open-nav').hidden = false;
+    $('how').hidden = true;
+    document.querySelector('.demo').hidden = true;
+    $('file-name').textContent = st.name;
+    var shape = p.format === 'ndjson' ? count(n, 'record', 'records') + ', one per line'
+      : p.format === 'json-array' ? count(n, 'record', 'records') + ' in a JSON array'
+      : st.records.label ? 'one JSON document with ' + count(st.records.items.length, 'record', 'records') + ' under "' + st.records.label + '"'
+      : 'one JSON document';
+    $('file-facts').textContent = fmtSize(st.size) + ', ' + shape + ', ' + count(st.fields.size, 'field', 'fields');
+    var skip = $('skip-note');
+    skip.hidden = !p.skipped;
+    skip.textContent = p.skipped ? count(p.skipped, 'line was', 'lines were') + ' not valid JSON. They are left out of the pseudonymized copy.' : '';
+  }
+
+  /* ---------- swap list from last time ---------- */
+
+  function applySession(o, name) {
+    var maps = [];
+    o.mappings.forEach(function (m) {
+      if (m && typeof m.original === 'string' && typeof m.replacement === 'string' && m.original && m.replacement) {
+        maps.push({ type: typeof m.type === 'string' ? m.type : 'other', original: m.original, replacement: m.replacement,
+          count: +(m.times_used || m.count || 0) || 0 });
+      }
+    });
+    st.session = {
+      mappings: maps,
+      fields: (o.fields && typeof o.fields === 'object' && !Array.isArray(o.fields)) ? o.fields : null
+    };
+    st.sessionName = name;
+    st.revList = { origin: 'file', name: name, mappings: maps };
+    if (o.options && typeof o.options === 'object') applyOptions(o.options);
+    if (st.parsed) { applySessionRules(); renderFilters(); renderFields(); }
+    renderSession();
+    renderRevList();
+    runReverse();
+    showError('');
+    revError('');
+    markStale();
+  }
+
+  function openSessionFile(file, onError) {
+    readBytes(file).then(function (buf) {
+      var o;
+      try { o = JSON.parse(decode(buf)); } catch (e) { o = null; }
+      if (!isSession(o)) {
+        onError('This is not a swap list from this page. Choose the JSON file you saved with "Download swap list (JSON)".');
+        return;
+      }
+      applySession(o, file.name);
+    }).catch(function (e) { onError('This file could not be read. ' + ((e && e.message) || '')); });
+  }
+
+  function applySessionRules() {
+    var f = st.session && st.session.fields;
+    if (!f) return;
+    st.rules.forEach(function (r, path) {
+      if (!hasOwn.call(f, path)) return;
+      var s = f[path];
+      if (!s || ACTIONS.indexOf(s.action) === -1 || !allowed(st.fields.get(path), s.action)) return;
+      r.action = s.action;
+      if (typeof s.kind === 'string' && hasOwn.call(KIND_OPTION, s.kind)) r.kind = s.kind;
+      r.why = 'your choice from last time';
+    });
+  }
+
+  function renderSession() {
+    var s = st.session;
+    $('session-chip').hidden = !s;
+    if (!s) return;
+    $('session-text').textContent = 'Swap list loaded from ' + st.sessionName + ': ' + count(s.mappings.length, 'value', 'values') +
+      '. They get the same stand-ins as last time' + (s.fields ? ', and your field choices and settings are back.' : '.');
+  }
+
+  /* ---------- step 2: the field table ---------- */
+
+  function displayPath(p) {
+    var base = st.records && st.records.path ? st.records.path + '.' : '';
+    if (base && p.indexOf(base) === 0) p = p.slice(base.length);
+    return (p || '(value)').replace(/\{\}\./g, ' › ').replace(/\{\}/g, ' ›');
+  }
+
+  function allowed(f, action) {
+    if (!f) return false;
+    if (action === 'swap') return f.types.string > 0 || f.types.number > 0;
+    if (action === 'clean') return f.types.string > 0;
+    return true;
+  }
+
+  function filtered() {
+    var q = st.query.trim().toLowerCase(), out = [];
+    st.fields.forEach(function (f, path) {
+      var r = st.rules.get(path);
+      if (st.filter !== 'all' && r.action !== st.filter) return;
+      if (q && path.toLowerCase().indexOf(q) === -1 && displayPath(path).toLowerCase().indexOf(q) === -1 &&
+          !f.samples.some(function (s) { return s.toLowerCase().indexOf(q) !== -1; })) return;
+      out.push(f);
+    });
+    return out;
+  }
+
+  function renderFilters() {
+    var c = counts();
+    Object.keys(c).forEach(function (k) { $('n-' + k).textContent = fmt(c[k]); });
+    $('fields-lead').textContent = 'Found ' + count(c.all, 'field', 'fields') + ' in ' +
+      (single() ? 'this document' : count(st.records.items.length, 'record', 'records')) + '. ' +
+      fmt(c.swap) + ' will be swapped, ' + fmt(c.clean) + ' cleaned, ' + fmt(c.keep) + ' kept and ' + fmt(c.remove) + ' removed. ' +
+      'These are guesses from the field names and values, so check them: you know your data better than this page does.';
+    updateRail();
+    var btns = $('filters').querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].setAttribute('aria-pressed', String(btns[i].getAttribute('data-filter') === st.filter));
+    }
+  }
+
+  function buildRow(f) {
+    var r = st.rules.get(f.path), shown = displayPath(f.path);
+    var tr = el('tr', 'act-' + r.action);
+    tr.setAttribute('data-path', f.path);
+
+    var c1 = el('td', 'c-field');
+    c1.appendChild(el('span', 'path', shown));
+    if (r.why) c1.appendChild(el('span', 'why', r.why));
+    tr.appendChild(c1);
+
+    var c2 = el('td', 'c-samples');
+    if (f.samples.length) {
+      f.samples.forEach(function (s) { var d = el('div', null, s); d.title = s; c2.appendChild(d); });
+    } else {
+      var kinds = [];
+      if (f.types.boolean) kinds.push('true / false');
+      if (f.types['null']) kinds.push('empty');
+      c2.appendChild(el('div', null, kinds.join(', ') || 'empty text'));
+    }
+    tr.appendChild(c2);
+
+    var c3 = el('td', 'c-seen');
+    c3.appendChild(el('div', null, count(f.count, 'value', 'values')));
+    if (f.types.string || f.types.number) {
+      c3.appendChild(el('div', null, (f.distinctCapped ? '1,000+' : fmt(f.distinct.size)) + ' different'));
+    }
+    tr.appendChild(c3);
+
+    var c4 = el('td', 'c-action');
+    var seg = el('div', 'seg');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'What to do with ' + shown);
+    ACTIONS.forEach(function (a) {
+      var b = el('button', null, ACTION_LABEL[a]);
+      b.type = 'button';
+      b.setAttribute('data-act', a);
+      b.setAttribute('aria-pressed', String(r.action === a));
+      if (!allowed(f, a)) { b.disabled = true; b.title = a === 'swap' ? 'This field has no text or numbers to swap' : 'This field has no text to clean'; }
+      seg.appendChild(b);
+    });
+    c4.appendChild(seg);
+    var sel = el('select', 'kind');
+    sel.setAttribute('aria-label', 'Kind of value in ' + shown);
+    Object.keys(KIND_OPTION).forEach(function (k) {
+      var o = el('option', null, 'Stand-in: ' + KIND_OPTION[k]);
+      o.value = k;
+      if (k === r.kind) o.selected = true;
+      sel.appendChild(o);
+    });
+    c4.appendChild(sel);
+    tr.appendChild(c4);
+    return tr;
+  }
+
+  function renderFields() {
+    var list = filtered(), body = $('fields-body');
+    var shown = st.showAll ? list.length : Math.min(list.length, ROW_LIMIT);
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < shown; i++) frag.appendChild(buildRow(list[i]));
+    body.textContent = '';
+    body.appendChild(frag);
+    $('fields-empty').hidden = list.length > 0;
+    $('fields-table').hidden = list.length === 0;
+    $('fields-more').hidden = shown >= list.length;
+    $('fields-more-btn').textContent = 'Show all ' + fmt(list.length) + ' fields';
+    $('bulk-label').textContent = list.length === st.fields.size ? 'Set all ' + fmt(list.length) + ' fields to' : 'Set the ' + fmt(list.length) + ' shown to';
+    $('bulk').style.visibility = list.length ? 'visible' : 'hidden';
+  }
+
+  function setAction(path, action) {
+    var r = st.rules.get(path), f = st.fields.get(path);
+    if (!r || !allowed(f, action) || r.action === action) return false;
+    r.action = action;
+    r.why = '';
+    return true;
+  }
+
+  function rowFor(path) {
+    var rows = $('fields-body').children;
+    for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute('data-path') === path) return rows[i];
+    return null;
+  }
+
+  function refreshRow(tr) {
+    var path = tr.getAttribute('data-path'), r = st.rules.get(path);
+    tr.className = 'act-' + r.action;
+    var btns = tr.querySelectorAll('.seg button');
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', String(btns[i].getAttribute('data-act') === r.action));
+    var why = tr.querySelector('.why');
+    if (why && !r.why) why.remove();
+  }
+
+  /* ---------- step 3: settings and running ---------- */
+
+  function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
+  function setRadio(name, v) {
+    var rs = document.querySelectorAll('input[name="' + name + '"]');
+    for (var i = 0; i < rs.length; i++) rs[i].checked = rs[i].value === v;
+  }
+  function lines(id) {
+    return $(id).value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function readOptions() {
+    return {
+      ipStyle: radio('ipstyle') || 'part',
+      keepPublicIps: $('keep-public').checked,
+      patterns: {
+        ipv4: $('pat-ipv4').checked, ipv6: $('pat-ipv6').checked, email: $('pat-email').checked, mac: $('pat-mac').checked,
+        windows: $('pat-windows').checked, secrets: $('pat-secrets').checked, decode: $('pat-decode').checked
+      },
+      orgDomains: lines('org-domains'), keepOtherDomains: $('keep-other').checked, orgNames: lines('org-names'),
+      roleTags: $('role-tags').checked, lookalikes: $('lookalikes').checked, keepOU: $('keep-ou').checked,
+      removeStyle: radio('removestyle') || 'delete',
+      words: lines('words'), keep: lines('keep'),
+      context: $('context').value
+    };
+  }
+
+  function applyOptions(o) {
+    function strings(a) { return a.filter(function (x) { return typeof x === 'string'; }).join('\n'); }
+    var style = o.ipStyle || o.style;
+    if (style === 'part' || style === 'label' || style === 'valid') setRadio('ipstyle', style);
+    if (o.removeStyle === 'mark' || o.removeStyle === 'delete') setRadio('removestyle', o.removeStyle);
+    var bools = { keepPublicIps: 'keep-public', keepOtherDomains: 'keep-other', roleTags: 'role-tags', lookalikes: 'lookalikes', keepOU: 'keep-ou' };
+    Object.keys(bools).forEach(function (k) { if (typeof o[k] === 'boolean') $(bools[k]).checked = o[k]; });
+    if (o.patterns && typeof o.patterns === 'object') {
+      ['ipv4', 'ipv6', 'email', 'mac', 'windows', 'secrets', 'decode'].forEach(function (k) {
+        if (typeof o.patterns[k] === 'boolean') $('pat-' + k).checked = o.patterns[k];
+      });
+    }
+    var areas = { keep: 'keep', words: 'words', orgDomains: 'org-domains', orgNames: 'org-names' };
+    Object.keys(areas).forEach(function (k) { if (Array.isArray(o[k])) $(areas[k]).value = strings(o[k]); });
+    if (typeof o.context === 'string') $('context').value = o.context;
+    syncKeepOther();
+  }
+
+  function syncKeepOther() { $('keep-other').disabled = !lines('org-domains').length; }
+
+  function renderRunButton() {
+    $('run-btn').textContent = 'Create pseudonymized copy' + (single() ? '' : ' of ' + count(st.records.items.length, 'record', 'records'));
+  }
+
+  function setProgress(x) { $('progress-bar').style.width = Math.round(x * 100) + '%'; }
+
+  function run() {
+    if (st.running || !st.parsed) return;
+    st.running = true;
+    $('run-btn').disabled = true;
+    $('run-error').hidden = true;
+    $('progress').hidden = false;
+    $('run-status').textContent = 'Working…';
+    setProgress(0);
+
+    var parsed = st.parsed, docs = parsed.docs, n = docs.length;
+    var opts = readOptions();
+    var rules = new Map();
+    st.rules.forEach(function (r, path) { rules.set(path, { action: r.action, kind: r.kind }); });
+    var eng = Core.createEngine({
+      rules: rules, ipStyle: opts.ipStyle, patterns: opts.patterns, keep: opts.keep, words: opts.words,
+      keepPublicIps: opts.keepPublicIps, orgDomains: opts.orgDomains, keepOtherDomains: opts.keepOtherDomains,
+      orgNames: opts.orgNames, roleTags: opts.roleTags, lookalikes: opts.lookalikes, keepOU: opts.keepOU,
+      removeStyle: opts.removeStyle, context: Core.parseContext(opts.context),
+      mappings: st.session ? st.session.mappings : []
+    });
+    var parts = [], chunk = '', size = 0, i = 0, stage = 0, started = now();
+
+    function slice() {
+      var t0 = now();
+      if (stage === 0) {
+        while (i < n && now() - t0 < 60) { eng.collect(docs[i]); i++; }
+        setProgress(n ? 0.3 * i / n : 0.3);
+        if (i >= n) { eng.finalize(); stage = 1; i = 0; }
+        return false;
+      }
+      while (i < n && now() - t0 < 60) {
+        chunk += Core.serializeDoc(parsed, eng.apply(docs[i]), i, n);
+        if (chunk.length > 4000000) { parts.push(chunk); size += chunk.length; chunk = ''; }
+        i++;
+      }
+      setProgress(n ? 0.3 + 0.7 * i / n : 1);
+      return i >= n;
+    }
+    function loop() { return tick().then(function () { return slice() ? null : loop(); }); }
+
+    loop().then(function () {
+      if (chunk) { parts.push(chunk); size += chunk.length; }
+      if (n === 0) { parts = ['[]\n']; size = 3; }
+      var ctx = eng.aiContext();
+      var maps = eng.mappings();
+      var order = {};
+      Core.TYPE_ORDER.forEach(function (k, idx) { order[k] = idx; });
+      maps.sort(function (a, b) {
+        return ((order[a.type] || 50) - (order[b.type] || 50)) || a.replacement.localeCompare(b.replacement, 'en', { numeric: true });
+      });
+      st.result = {
+        eng: eng, opts: opts, rules: rules, mappings: maps, ctx: ctx,
+        blob: new Blob(parts, { type: 'application/json' }),
+        logText: size <= COPY_LIMIT ? parts.join('') : null,
+        seconds: (now() - started) / 1000
+      };
+      st.revList = { origin: 'run', name: st.name, mappings: maps };
+      st.pv = 0; st.listQuery = '';
+      $('list-search').value = '';
+      renderResult();
+      renderRevList();
+    }).catch(function (e) {
+      $('run-error').hidden = false;
+      $('run-error').textContent = 'Something went wrong: ' + ((e && e.message) || e) + '. Nothing was saved. If the file is very large, try splitting it.';
+    }).then(function () {
+      st.running = false;
+      $('run-btn').disabled = false;
+      $('progress').hidden = true;
+      $('run-status').textContent = '';
+    });
+  }
+
+  /* ---------- step 4: results ---------- */
+
+  function clearResult() {
+    st.result = null;
+    $('step-results').classList.remove('stale');
+    $('stale-note').hidden = true;
+    if (st.step === 'results') go('fields'); else updateRail();
+  }
+  function markStale() {
+    if (!st.result) return;
+    $('step-results').classList.add('stale');
+    $('stale-note').hidden = false;
+    updateRail();
+  }
+
+  function note(cls, lead) {
+    var n = el('div', 'note ' + cls);
+    if (lead) n.appendChild(el('p', null, lead));
+    return n;
+  }
+
+  function renderResult() {
+    var res = st.result, eng = res.eng, n = st.records.items.length;
+    var step = $('step-results');
+    step.classList.remove('stale');
+    $('stale-note').hidden = true;
+
+    var used = res.mappings.filter(function (m) { return m.count > 0 && m.type !== 'ipgroup'; }).length;
+    var text = (single() ? 'In this document, ' : 'In ' + count(n, 'record', 'records') + ', ') +
+      count(used, 'different value was', 'different values were') + ' swapped in ' + count(eng.stats.replacements, 'place', 'places');
+    text += eng.stats.removed ? ', and ' + count(eng.stats.removed, 'field value was', 'field values were') + ' removed.' : '.';
+    var extra = [];
+    if (eng.stats.secrets) extra.push(count(eng.stats.secrets, 'password or token was', 'passwords or tokens were') + ' taken out of text');
+    if (eng.stats.decoded) extra.push(count(eng.stats.decoded, 'encoded PowerShell command was', 'encoded PowerShell commands were') + ' decoded');
+    if (extra.length) text += ' ' + cap(extra.join(', and ')) + '.';
+    $('summary').textContent = text;
+
+    var check = $('check');
+    check.textContent = '';
+    if (!used && !eng.stats.removed) {
+      check.appendChild(note('warn', 'Nothing was swapped or removed, so the copy is the same as the original. Set the identifying fields to Swap in step 2.'));
+    } else if (eng.leftovers.size) {
+      var warn = note('warn', count(eng.leftovers.size, 'field you set to Keep still contains', 'fields you set to Keep still contain') + ' values that were swapped elsewhere:');
+      var ul = el('ul');
+      eng.leftovers.forEach(function (l) {
+        var li = el('li');
+        li.appendChild(el('code', null, displayPath(l.path)));
+        li.appendChild(document.createTextNode(' in ' + count(l.count, 'place', 'places') + ', for example '));
+        li.appendChild(el('code', null, l.examples.join(', ')));
+        li.appendChild(document.createTextNode('. '));
+        var b = el('button', 'linkbtn', 'Set this field to Clean');
+        b.type = 'button';
+        b.setAttribute('data-fix', l.path);
+        li.appendChild(b);
+        ul.appendChild(li);
+      });
+      warn.appendChild(ul);
+      check.appendChild(warn);
+    } else {
+      check.appendChild(note('ok', 'Checked: none of the swapped values is left in the fields you set to Keep.'));
+    }
+
+    var looks = eng.lookalikes(), kp = eng.keptPublic(), ext = eng.keptExternal();
+    if (looks.length || kp.distinct || ext.length) {
+      var info = note('', 'Left readable on purpose, because they are clues:');
+      var ul2 = el('ul');
+      if (looks.length) {
+        ul2.appendChild(el('li', null, count(looks.length, 'account name imitates', 'account names imitate') + ' a built-in account: ' +
+          listWithMore(looks.map(function (x) { return x.value + ' (like ' + x.target + ')'; }), 6) + '.'));
+      }
+      if (kp.distinct) {
+        ul2.appendChild(el('li', null, count(kp.distinct, 'public IP address', 'public IP addresses') + ', in ' + count(kp.uses, 'place', 'places') + '.' +
+          (kp.userIps ? ' ' + count(kp.userIps, 'home address of your own users was', 'home addresses of your own users were') + ' swapped all the same.' : '')));
+      }
+      if (ext.length) {
+        ul2.appendChild(el('li', null, count(ext.length, 'domain name', 'domain names') + ' outside your organisation: ' +
+          listWithMore(ext.map(function (x) { return x.value + ' (' + fmt(x.count) + ')'; }), 8) +
+          '. If one of them is yours, add it under "Your organisation" in the settings and create the copy again.'));
+      }
+      info.appendChild(ul2);
+      check.appendChild(info);
+    }
+
+    var ci = Core.parseContext(res.opts.context);
+    if (ci.length) {
+      var cn = note(res.ctx.unmatched.length ? 'warn' : 'ok',
+        fmt(res.ctx.entities) + ' of ' + fmt(ci.length) + (ci.length === 1 ? ' description was' : ' descriptions were') + ' added to the context for the AI.');
+      if (res.ctx.unmatched.length) {
+        cn.appendChild(el('p', null, 'Not found in this log, so left out: ' + listWithMore(res.ctx.unmatched, 10) + '.'));
+      }
+      check.appendChild(cn);
+    }
+
+    var est = $('token-est');
+    if (res.logText === null) {
+      $('copy-both').disabled = true;
+      est.textContent = 'The log is too large to copy. Download it instead.';
+    } else {
+      $('copy-both').disabled = false;
+      est.textContent = 'About ' + fmt(Math.round((res.ctx.text.length + res.logText.length) / 4)) + ' tokens, a rough count.';
+    }
+    $('ctx-pre').textContent = res.ctx.text;
+
+    showTab('diff');
+    renderList();
+    renderPreview();
+    go('results');
+  }
+
+  function renderList() {
+    var q = st.listQuery.trim().toLowerCase(), body = $('swap-body');
+    var all = st.result.mappings, list = !q ? all : all.filter(function (m) {
+      return m.original.toLowerCase().indexOf(q) !== -1 || m.replacement.toLowerCase().indexOf(q) !== -1;
+    });
+    var frag = document.createDocumentFragment(), shown = Math.min(list.length, LIST_LIMIT);
+    for (var i = 0; i < shown; i++) {
+      var m = list[i], tr = el('tr');
+      tr.appendChild(el('td', 't', Core.TYPE_LABEL[m.type] || 'Other'));
+      tr.appendChild(el('td', null, m.original));
+      tr.appendChild(el('td', null, m.replacement));
+      tr.appendChild(el('td', 'n', fmt(m.count)));
+      frag.appendChild(tr);
+    }
+    body.textContent = '';
+    body.appendChild(frag);
+    $('list-count').textContent = !list.length ? (q ? 'No value matches.' : 'The swap list is empty.')
+      : shown < list.length ? 'Showing the first ' + fmt(shown) + ' of ' + fmt(list.length) + '. The downloads contain all of them.'
+      : count(list.length, 'value', 'values');
+  }
+
+  function renderPreview() {
+    var docs = st.records.items, max = Math.min(docs.length, PREVIEW_LIMIT);
+    var before = $('pv-before'), after = $('pv-after');
+    if (!max) { before.textContent = ''; after.textContent = ''; $('pv-pos').textContent = 'No records.'; return; }
+    st.pv = Math.max(0, Math.min(st.pv, max - 1));
+    var pv = st.result.eng.preview(docs[st.pv], st.records.path);
+    /* markedHtml escapes everything from the log and only adds its own <mark> and <del> tags. */
+    var b = Core.markedHtml(pv.before), a = Core.markedHtml(pv.after);
+    if (b.length > 400000) {
+      before.textContent = 'This record is too large to show here. Open the downloaded file to check it.';
+      after.textContent = '';
+    } else {
+      before.innerHTML = b;
+      after.innerHTML = a;
+    }
+    $('pv-pos').textContent = single() ? 'The whole document'
+      : 'Record ' + fmt(st.pv + 1) + ' of ' + fmt(docs.length) + (docs.length > max ? ' (the first ' + max + ' can be viewed here)' : '');
+    $('pv-prev').disabled = st.pv === 0;
+    $('pv-next').disabled = st.pv >= max - 1;
+  }
+
+  function showTab(which) {
+    ['diff', 'list', 'ctx'].forEach(function (k) {
+      $('tab-' + k).setAttribute('aria-selected', String(k === which));
+      $('panel-' + k).hidden = k !== which;
+    });
+  }
+
+  /* ---------- copying and downloads ---------- */
+
+  function flash(btn, msg) {
+    var label = btn.getAttribute('data-label') || btn.textContent;
+    btn.setAttribute('data-label', label);
+    btn.textContent = msg;
+    clearTimeout(btn._flash);
+    btn._flash = setTimeout(function () { btn.textContent = label; }, 2200);
+  }
+  function copyText(text, btn) {
+    function fallback() {
+      var ta = el('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      flash(btn, ok ? 'Copied' : 'Copying failed: use the download');
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { flash(btn, 'Copied'); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+  function aiText() { return st.result.ctx.text + '\n--- Logs ---\n' + st.result.logText; }
+
+  function baseName() {
+    var m = /^(.*?)(\.[A-Za-z0-9]{1,6})?$/.exec(st.name || 'log.json');
+    return { base: m[1] || 'log', ext: m[2] || '.json' };
+  }
+  function download(blob, name) {
+    var url = URL.createObjectURL(blob), a = el('a');
+    a.href = url;
+    a.download = name;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  function sessionJson() {
+    var res = st.result, fields = {};
+    res.rules.forEach(function (r, path) { fields[path] = r.action === 'swap' ? { action: r.action, kind: r.kind } : { action: r.action }; });
+    return JSON.stringify({
+      format: SESSION_FORMAT, version: 2,
+      note: 'Swap list from Log Pseudonymizer. Keep this file private: it turns the stand-ins back into real names.',
+      source: st.name, created: new Date().toISOString(),
+      options: res.opts, fields: fields,
+      mappings: res.mappings.map(function (m) { return { type: m.type, original: m.original, replacement: m.replacement, times_used: m.count }; })
+    }, null, 2);
+  }
+
+  /* ---------- putting real names back ---------- */
+
+  function setMode(m) {
+    st.mode = m;
+    $('mode-btn-anon').setAttribute('aria-selected', String(m === 'anon'));
+    $('mode-btn-rev').setAttribute('aria-selected', String(m === 'rev'));
+    $('mode-btn-anon').tabIndex = m === 'anon' ? 0 : -1;
+    $('mode-btn-rev').tabIndex = m === 'rev' ? 0 : -1;
+    $('mode-anon').hidden = m !== 'anon';
+    $('mode-rev').hidden = m !== 'rev';
+    if (m === 'rev') { renderRevList(); runReverse(); }
+  }
+
+  function revError(msg) {
+    $('rev-error').hidden = !msg;
+    $('rev-error').textContent = msg || '';
+  }
+
+  function renderRevList() {
+    var l = st.revList, t = $('rev-list-text');
+    t.textContent = '';
+    if (!l) {
+      t.appendChild(el('span', null, 'No swap list yet. Load the JSON swap list you downloaded when you created the pseudonymized copy.'));
+      $('rev-list-btn').textContent = 'Load a swap list';
+      return;
+    }
+    t.appendChild(el('span', 'name', l.name));
+    t.appendChild(el('span', 'facts', (l.origin === 'run' ? 'from the log you just pseudonymized, ' : 'loaded, ') + count(l.mappings.length, 'value', 'values')));
+    $('rev-list-btn').textContent = 'Load a different swap list';
+  }
+
+  function runReverse() {
+    var text = $('rev-input').value;
+    var out = $('rev-output'), sum = $('rev-summary'), unk = $('rev-unknown');
+    st.revResult = null;
+    $('rev-copy').disabled = true;
+    $('rev-dl').disabled = true;
+    if (!text.trim()) {
+      sum.textContent = st.revList ? 'The answer with the real names appears here.' : 'Load a swap list, then paste the answer.';
+      out.textContent = '';
+      unk.hidden = true;
+      return;
+    }
+    if (!st.revList) {
+      sum.textContent = 'Load a swap list first. Without it the stand-ins cannot be turned back into real values.';
+      out.textContent = '';
+      unk.hidden = true;
+      return;
+    }
+    var r = Core.reverse(text, st.revList.mappings);
+    st.revResult = r;
+    sum.textContent = r.restored
+      ? 'Put back ' + count(r.restored, 'real value', 'real values') + (r.distinct < r.restored ? ', ' + fmt(r.distinct) + ' different.' : '.')
+      : 'No stand-ins from this swap list were found in the text.';
+    unk.hidden = !r.unknown.length;
+    unk.textContent = r.unknown.length
+      ? 'These look like stand-ins but are not in the swap list: ' + r.unknown.join(', ') + '. The AI may have made them up, or they come from a different swap list.'
+      : '';
+    var frag = document.createDocumentFragment();
+    r.segments.forEach(function (s) {
+      if (s.was) { var m = el('mark', null, s.t); m.title = 'was ' + s.was; frag.appendChild(m); }
+      else frag.appendChild(document.createTextNode(s.t));
+    });
+    out.textContent = '';
+    out.appendChild(frag);
+    $('rev-copy').disabled = false;
+    $('rev-dl').disabled = false;
+  }
+
+  function openRevText(file) {
+    revError('');
+    readBytes(file).then(function (buf) {
+      var text = decode(buf), o = null;
+      if (/^\s*\{/.test(text)) { try { o = JSON.parse(text); } catch (e) { o = null; } }
+      if (isSession(o)) { applySession(o, file.name); return; }
+      $('rev-input').value = text;
+      runReverse();
+    }).catch(function (e) { revError('This file could not be read. ' + ((e && e.message) || '')); });
+  }
+
+  /* ---------- sample data (invented) ---------- */
+
+  function sampleExport() {
+    function ps(s) { var b = ''; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); b += String.fromCharCode(c & 255, c >> 8); } return btoa(b); }
+    var D = 'orvanta-labs.example', SID = 'S-1-5-21-3920571846-1187402953-2675139024-1104';
+    var msgs = [
+      { timestamp: '2026-03-02T07:58:12.000Z', source_ip: '186.38.107.80', account: 't.ondraso@' + D, authentication_target: 'vpn.' + D,
+        result: 'SUCCESS', assigned_ip: '10.47.200.14', geoip_city: 'Lakeside', geoip_country_code: 'CH', geoip_organization: 'Example Telecom' },
+      { timestamp: '2026-03-02T08:14:02.123Z', destination_account: 'adminstrator', destination_domain: 'ORV', destination_asset: 'dc01.orv.' + D,
+        destination_asset_address: '10.47.5.10', source_asset_address: '152.78.124.121', service: 'NTLM', result: 'FAILED_BAD_LOGIN' },
+      { timestamp: '2026-03-02T08:15:40.001Z', destination_account: 'r.velnik', destination_account_sid: SID, destination_domain: 'ORV',
+        destination_asset: 'lt-rvelnik.orv.' + D, destination_asset_address: '10.47.8.55', source_asset_address: '10.47.8.55',
+        service: 'winlogon', logon_type: 'INTERACTIVE', result: 'SUCCESS',
+        r7_context: { destination_user: { name: 'Rina Velnik', rrn: 'rrn:uba:eu:b7e04c91-2d6a-4f35-8c1e-9a0f3d72e5b4:user:7Q2XK1M9ZP' } },
+        source_data: 'An account was successfully logged on.\r\n\r\nNew Logon:\r\n\tSecurity ID:\t\t' + SID + '\r\n\tAccount Name:\t\tr.velnik\r\n\tAccount Domain:\t\tORV\r\n\r\nNetwork Information:\r\n\tWorkstation Name:\tLT-RVELNIK\r\n\tSource Network Address:\t10.47.8.55' },
+      { timestamp: '2026-03-02T08:20:00.000Z', hostname: 'LT-RVELNIK', asset: 'lt-rvelnik.orv.' + D,
+        process: { name: 'powershell.exe', exe_path: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+          cmd_line: 'powershell.exe -NoProfile -enc ' + ps('net user r.velnik /domain; Get-ChildItem \\\\fs01\\hr$ -Recurse'), username: 'ORV\\r.velnik' },
+        parent_process: { name: 'explorer.exe', exe_path: 'C:\\Windows\\explorer.exe', username: 'ORV\\r.velnik' } },
+      { timestamp: '2026-03-02T08:21:03.000Z', query: 'update-check.evil-cdn.example', top_private_domain: 'evil-cdn.example',
+        source_address: '10.47.8.55', asset: 'lt-rvelnik.orv.' + D, user: 'r.velnik' },
+      { timestamp: '2026-03-02T08:31:44.000Z', hostname: 'SRV-BKP01', asset: 'srv-bkp01.orv.' + D,
+        process: { name: 'net.exe', exe_path: 'C:\\Windows\\System32\\net.exe', cmd_line: 'net use \\\\fs01\\finance$ Winter2026! /user:ORV\\svc-backup',
+          username: 'ORV\\svc-backup', working_dir: 'C:\\Users\\svc-backup\\Documents' } },
+      { timestamp: '2026-03-02T09:02:10.000Z', source_account: 'adm-pkorvel', source_domain: 'ORV', destination_asset: 'dc01.orv.' + D, event_code: 4728,
+        source_data: 'A member was added to a security-enabled global group.\r\n\r\nSubject:\r\n\tAccount Name:\t\tadm-pkorvel\r\n\tAccount Domain:\t\tORV\r\n\r\nMember:\r\n\tSecurity ID:\t\t' + SID + '\r\n\tAccount Name:\t\tCN=Rina Velnik,OU=Finance,OU=Lakeside,DC=orv,DC=orvanta-labs,DC=example\r\n\r\nGroup:\r\n\tGroup Name:\t\tDomain Admins\r\n\tGroup Domain:\t\tORV' }
+    ];
+    return {
+      events: msgs.map(function (m, i) {
+        return { labels: [], timestamp: Date.parse(m.timestamp), sequence_number: 4100 + i,
+          log_id: '7c1f0b2a-4d5e-4f60-8a9b-0c1d2e3f4a5b', message: JSON.stringify(m) };
+      })
+    };
+  }
+
+  /* ---------- wiring ---------- */
+
+  $('keep').value = Core.DEFAULT_KEEP.join('\n');
+  syncKeepOther();
+
+  $('mode-btn-anon').addEventListener('click', function () { setMode('anon'); });
+  $('mode-btn-rev').addEventListener('click', function () { setMode('rev'); });
+  document.querySelector('.modes').addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var next = st.mode === 'anon' ? 'rev' : 'anon';
+    setMode(next);
+    $(next === 'anon' ? 'mode-btn-anon' : 'mode-btn-rev').focus();
+    e.preventDefault();
+  });
+  $('goto-rev').addEventListener('click', function () { setMode('rev'); $('rev-input').focus(); window.scrollTo(0, 0); });
+
+  document.querySelector('.stepper').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-go]') : null;
+    if (b && !b.disabled) go(b.getAttribute('data-go'));
+  });
+  $('open-next').addEventListener('click', function () { go('fields'); });
+  $('fields-back').addEventListener('click', function () { go('open'); });
+  $('fields-next').addEventListener('click', function () { go('run'); });
+  $('run-back').addEventListener('click', function () { go('fields'); });
+  $('results-back').addEventListener('click', function () { go('run'); });
+  $('stale-go').addEventListener('click', function () { go('run'); });
+  $('results-new').addEventListener('click', function () { go('open'); $('pick').click(); });
+
+  $('pick-btn').addEventListener('click', function () { $('pick').click(); });
+  $('pick-again').addEventListener('click', function () { $('pick').click(); });
+  $('pick').addEventListener('change', function () {
+    if (this.files && this.files[0]) openFile(this.files[0]);
+    this.value = '';
+  });
+  $('session-btn').addEventListener('click', function () { $('pick-session').click(); });
+  $('rev-list-btn').addEventListener('click', function () { $('pick-session').click(); });
+  $('pick-session').addEventListener('change', function () {
+    if (this.files && this.files[0]) openSessionFile(this.files[0], st.mode === 'rev' ? revError : function (m) { showError(m); });
+    this.value = '';
+  });
+  $('session-forget').addEventListener('click', function () {
+    if (st.revList && st.revList.origin === 'file') { st.revList = null; renderRevList(); runReverse(); }
+    st.session = null; st.sessionName = '';
+    renderSession();
+    markStale();
+  });
+  $('sample-btn').addEventListener('click', function () {
+    var text = JSON.stringify(sampleExport(), null, 2) + '\n';
+    showError('');
+    loadText(text, 'sample-rapid7-export.json', text.length);
+  });
+
+  $('context-load').addEventListener('click', function () { $('pick-context').click(); });
+  $('pick-context').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f) return;
+    readBytes(f).then(function (buf) { $('context').value = decode(buf).replace(/\s+$/, '') + '\n'; markStale(); });
+  });
+  $('org-domains').addEventListener('input', syncKeepOther);
+
+  /* Dropping a file anywhere on the page opens it, and never navigates away. */
+  var dragDepth = 0;
+  function dropZone() { return st.mode === 'rev' ? $('rev-input') : $('drop'); }
+  window.addEventListener('dragenter', function (e) { e.preventDefault(); dragDepth++; dropZone().classList.add('over'); });
+  window.addEventListener('dragleave', function () {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) { $('drop').classList.remove('over'); $('rev-input').classList.remove('over'); }
+  });
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) {
+    e.preventDefault();
+    dragDepth = 0;
+    $('drop').classList.remove('over');
+    $('rev-input').classList.remove('over');
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    if (st.mode === 'rev') openRevText(f);
+    else if (!st.running) openFile(f);
+  });
+
+  var searchTimer = null;
+  $('field-search').addEventListener('input', function () {
+    var v = this.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { st.query = v; st.showAll = false; renderFields(); }, 120);
+  });
+  $('filters').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-filter]') : null;
+    if (!b) return;
+    st.filter = b.getAttribute('data-filter');
+    st.showAll = false;
+    renderFilters();
+    renderFields();
+  });
+  $('bulk').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-bulk]') : null;
+    if (!b) return;
+    var action = b.getAttribute('data-bulk'), changed = false;
+    filtered().forEach(function (f) { if (setAction(f.path, action)) changed = true; });
+    if (changed) { renderFilters(); renderFields(); markStale(); }
+  });
+  $('fields-more-btn').addEventListener('click', function () { st.showAll = true; renderFields(); });
+  $('fields-body').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+    if (!b || b.disabled) return;
+    var tr = b.closest('tr');
+    if (setAction(tr.getAttribute('data-path'), b.getAttribute('data-act'))) {
+      refreshRow(tr);
+      renderFilters();
+      markStale();
+    }
+  });
+  $('fields-body').addEventListener('change', function (e) {
+    if (!e.target.classList || !e.target.classList.contains('kind')) return;
+    var r = st.rules.get(e.target.closest('tr').getAttribute('data-path'));
+    if (r) { r.kind = e.target.value; markStale(); }
+  });
+
+  $('step-run').addEventListener('input', markStale);
+  $('step-run').addEventListener('change', markStale);
+  $('run-btn').addEventListener('click', run);
+
+  $('check').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-fix]') : null;
+    if (!b) return;
+    var path = b.getAttribute('data-fix');
+    if (setAction(path, 'clean')) {
+      var tr = rowFor(path);
+      if (tr) refreshRow(tr);
+      renderFilters();
+    }
+    b.replaceWith(document.createTextNode('Set to Clean.'));
+    markStale();
+  });
+
+  $('dl-file').addEventListener('click', function () {
+    if (!st.result) return;
+    var n = baseName();
+    download(st.result.blob, n.base + '.pseudonymized' + n.ext);
+  });
+  $('dl-ctx').addEventListener('click', function () {
+    if (!st.result) return;
+    download(new Blob([st.result.ctx.text], { type: 'text/plain;charset=utf-8' }), baseName().base + '.ai-context.txt');
+  });
+  $('dl-csv').addEventListener('click', function () {
+    if (!st.result) return;
+    download(new Blob([Core.toCsv(st.result.mappings)], { type: 'text/csv' }), baseName().base + '.swap-list.csv');
+  });
+  $('dl-json').addEventListener('click', function () {
+    if (!st.result) return;
+    download(new Blob([sessionJson()], { type: 'application/json' }), baseName().base + '.swap-list.json');
+  });
+  $('copy-both').addEventListener('click', function () { if (st.result && st.result.logText !== null) copyText(aiText(), this); });
+  $('copy-ctx').addEventListener('click', function () { if (st.result) copyText(st.result.ctx.text, this); });
+
+  $('tab-list').addEventListener('click', function () { showTab('list'); });
+  $('tab-diff').addEventListener('click', function () { showTab('diff'); });
+  $('tab-ctx').addEventListener('click', function () { showTab('ctx'); });
+  var listTimer = null;
+  $('list-search').addEventListener('input', function () {
+    var v = this.value;
+    clearTimeout(listTimer);
+    listTimer = setTimeout(function () { st.listQuery = v; if (st.result) renderList(); }, 120);
+  });
+  $('pv-prev').addEventListener('click', function () { st.pv--; renderPreview(); });
+  $('pv-next').addEventListener('click', function () { st.pv++; renderPreview(); });
+
+  var revTimer = null;
+  $('rev-input').addEventListener('input', function () {
+    clearTimeout(revTimer);
+    revTimer = setTimeout(runReverse, 150);
+  });
+  $('rev-open').addEventListener('click', function () { $('pick-rev').click(); });
+  $('pick-rev').addEventListener('change', function () {
+    if (this.files && this.files[0]) openRevText(this.files[0]);
+    this.value = '';
+  });
+  $('rev-copy').addEventListener('click', function () { if (st.revResult) copyText(st.revResult.text, this); });
+  $('rev-dl').addEventListener('click', function () {
+    if (st.revResult) download(new Blob([st.revResult.text], { type: 'text/plain;charset=utf-8' }), 'answer-with-real-names.txt');
+  });
+
+  renderRevList();
+  updateRail();
+  runReverse();
+})();
+
+</script>
+</body>
+</html>
