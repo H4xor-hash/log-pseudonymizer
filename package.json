@@ -1,0 +1,17 @@
+{
+  "name": "log-pseudonymizer",
+  "version": "1.0.0",
+  "description": "Replace names, computers and addresses in SIEM logs with consistent stand-ins before you share them or paste them into an AI chat. Runs offline in the browser.",
+  "license": "MIT",
+  "author": "Nima Akbari",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "test": "node tests/test.js",
+    "test:browser": "node tests/browser.test.js",
+    "benchmark": "node tests/benchmark.js 50000"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

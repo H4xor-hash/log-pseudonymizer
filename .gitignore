@@ -1,0 +1,11 @@
+node_modules/
+package-lock.json
+*.log
+.DS_Store
+Thumbs.db
+# never commit real data or swap lists
+*.swap-list.json
+*.swap-list.csv
+*.pseudonymized.json
+*.ai-context.txt
+/data/

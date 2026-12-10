@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the page from src/
+        run: node build.js
+
+      - name: The committed page must match the source
+        run: |
+          if ! git diff --exit-code -- index.html SHA256SUMS.txt; then
+            echo "::error::index.html is out of date. Run 'node build.js' and commit the result."
+            exit 1
+          fi
+
+      - name: Engine tests
+        run: node tests/test.js
+
+      - name: Browser tests
+        run: |
+          npm install --no-save playwright@1
+          npx playwright install --with-deps chromium
+          node tests/browser.test.js

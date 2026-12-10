@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- This page is not allowed to contact any server: no connections, no remote scripts, images or fonts. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Replace names, computers and addresses in SIEM logs with consistent stand-ins before you share them or paste them into an AI chat. Runs offline in your browser.">
+<title>Log Pseudonymizer</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><rect x="2.5" y="4.5" width="23" height="19" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="9" width="10" height="4" rx="1" class="mark-hl"/><rect x="6" y="15.5" width="16" height="2" rx="1" fill="currentColor" opacity=".45"/></svg>
+    <span class="brand-name">Log Pseudonymizer</span>
+  </div>
+  <nav class="modes" role="tablist" aria-label="What do you want to do">
+    <button type="button" role="tab" id="mode-btn-anon" aria-selected="true" aria-controls="mode-anon">Hide names in a log</button>
+    <button type="button" role="tab" id="mode-btn-rev" aria-selected="false" aria-controls="mode-rev" tabindex="-1">Put real names back</button>
+  </nav>
+  <p class="offline"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8 3.5 4.3v5c0 4.1 2.7 7.4 6.5 8.9 3.8-1.5 6.5-4.8 6.5-8.9v-5L10 1.8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.9 10 2.2 2.2 4-4.3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Works offline. Your files never leave this browser.</span></p>
+</header>
+
+<div class="workspace" id="mode-anon" role="tabpanel" aria-labelledby="mode-btn-anon">
+  <aside class="rail" aria-label="Steps">
+    <ol class="stepper">
+      <li><button type="button" id="go-open" data-go="open"><span class="num">1</span><span class="lbl"><b>Open a log</b><small id="sub-open">JSON or a SIEM export</small></span></button></li>
+      <li><button type="button" id="go-fields" data-go="fields" disabled><span class="num">2</span><span class="lbl"><b>Check the fields</b><small id="sub-fields">What happens to each field</small></span></button></li>
+      <li><button type="button" id="go-run" data-go="run" disabled><span class="num">3</span><span class="lbl"><b>Settings</b><small id="sub-run">Your domains, IPs, AI</small></span></button></li>
+      <li><button type="button" id="go-results" data-go="results" disabled><span class="num">4</span><span class="lbl"><b>Download</b><small id="sub-results">Files and swap list</small></span></button></li>
+    </ol>
+    <p class="rail-note">The same value always gets the same stand-in, so you can still follow a user or a computer across events.</p>
+  </aside>
+
+  <main class="stage">
+
+    <section class="step" id="step-open" aria-labelledby="h-open">
+      <header class="step-head">
+        <p class="step-count">Step 1 of 4</p>
+        <h1 id="h-open">Open a log</h1>
+        <p class="lead">Replace the names, computers and addresses in a SIEM log with stand-ins before you share it or paste it into an AI chat. Afterwards, put the real names back into the AI's answer.</p>
+      </header>
+
+      <figure class="demo surface" aria-label="Example of one log line before and after">
+        <div class="demo-row"><span class="lab">Before</span><code>Failed password for <mark>r.velnik</mark> from <mark>152.78.124.121</mark> on <mark>srv-web01</mark></code></div>
+        <div class="demo-row after"><span class="lab">After</span><code>Failed password for <mark>user-001</mark> from <mark>ip-ext-01.124.121</mark> on <mark>host-web-001</mark></code></div>
+      </figure>
+
+      <div class="drop" id="drop">
+        <svg class="drop-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M11 4h12l9 9v21a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M23 4v9h9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 21h12M14 26h8" stroke="currentColor" stroke-width="2"/></svg>
+        <div>
+          <p class="drop-title">Drop a log file here</p>
+          <p class="drop-sub">A JSON array, one JSON record per line, or an export from Rapid7, Elastic, Wazuh or Sentinel. Gzipped files work too.</p>
+        </div>
+        <button class="btn primary" id="pick-btn" type="button">Choose a file</button>
+      </div>
+
+      <div class="fileinfo surface" id="fileinfo" hidden>
+        <div><span class="name" id="file-name"></span><span class="facts" id="file-facts"></span></div>
+        <button class="linkbtn" id="pick-again" type="button">Open another file</button>
+      </div>
+      <p class="busy" id="busy" role="status" hidden></p>
+      <div class="note bad" id="open-error" role="alert" hidden></div>
+      <div class="note warn" id="skip-note" hidden></div>
+      <div class="note ok" id="session-chip" hidden>
+        <p><span id="session-text"></span> <button class="linkbtn" id="session-forget" type="button">Forget this list</button></p>
+      </div>
+      <div class="side-actions">
+        <button class="linkbtn" id="sample-btn" type="button">Try it with sample data</button>
+        <button class="linkbtn" id="session-btn" type="button">Load a swap list from last time</button>
+      </div>
+
+      <ol class="how" id="how">
+        <li><b>Open a log.</b> It is read by this browser. Nothing is uploaded.</li>
+        <li><b>Check and create.</b> You get a pseudonymized copy, a context file for the AI and a private swap list.</li>
+        <li><b>Ask the AI, then restore.</b> Paste the AI's answer under "Put real names back" to see the real names again.</li>
+      </ol>
+
+      <div class="step-nav" id="open-nav" hidden>
+        <span></span>
+        <button class="btn primary" id="open-next" type="button">Continue to the fields</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-fields" aria-labelledby="h-fields" hidden>
+      <header class="step-head">
+        <p class="step-count">Step 2 of 4</p>
+        <h1 id="h-fields">Check the fields</h1>
+        <p class="lead" id="fields-lead">Each field got a first guess from its name and values. Check the guesses: you know your data better than this page does.</p>
+      </header>
+      <dl class="legend">
+        <div><dt><span class="m m-swap">Swap</span></dt><dd>Replace the value with a stand-in.</dd></div>
+        <div><dt><span class="m m-clean">Clean</span></dt><dd>Keep the text, replace the names, addresses and passwords in it.</dd></div>
+        <div><dt><span class="m m-keep">Keep</span></dt><dd>Leave it as it is.</dd></div>
+        <div><dt><span class="m m-remove">Remove</span></dt><dd>Delete the field.</dd></div>
+      </dl>
+      <div class="toolbar">
+        <input class="search" id="field-search" type="search" placeholder="Find a field or a value" aria-label="Find a field or a value">
+        <div class="filters" id="filters" role="group" aria-label="Show fields by action">
+          <button type="button" data-filter="all" aria-pressed="true">All<span class="n" id="n-all"></span></button>
+          <button type="button" data-filter="swap" aria-pressed="false">Swap<span class="n" id="n-swap"></span></button>
+          <button type="button" data-filter="clean" aria-pressed="false">Clean<span class="n" id="n-clean"></span></button>
+          <button type="button" data-filter="keep" aria-pressed="false">Keep<span class="n" id="n-keep"></span></button>
+          <button type="button" data-filter="remove" aria-pressed="false">Remove<span class="n" id="n-remove"></span></button>
+        </div>
+        <div class="bulk" id="bulk">
+          <span id="bulk-label"></span>
+          <button class="btn small" type="button" data-bulk="swap">Swap</button>
+          <button class="btn small" type="button" data-bulk="clean">Clean</button>
+          <button class="btn small" type="button" data-bulk="keep">Keep</button>
+          <button class="btn small" type="button" data-bulk="remove">Remove</button>
+        </div>
+      </div>
+      <div class="tablewrap surface">
+        <table id="fields-table">
+          <thead><tr><th class="c-field">Field</th><th class="c-samples">Example values</th><th class="c-seen">Found</th><th class="c-action">What to do</th></tr></thead>
+          <tbody id="fields-body"></tbody>
+        </table>
+        <div class="empty" id="fields-empty" hidden>No field matches. Clear the search box or pick "All".</div>
+        <div class="more" id="fields-more" hidden><button class="btn small" id="fields-more-btn" type="button"></button></div>
+      </div>
+      <p class="hint" id="nested-hint" hidden>A › in a field name means the field sits inside JSON text, like the message field of a Rapid7 export. That text is opened, handled field by field, and written back.</p>
+      <div class="step-nav">
+        <button class="btn" id="fields-back" type="button">Back</button>
+        <button class="btn primary" id="fields-next" type="button">Continue to settings</button>
+      </div>
+    </section>
+
+    <section class="step" id="step-run" aria-labelledby="h-run" hidden>
+      <header class="step-head">
+        <p class="step-count">Step 3 of 4</p>
+        <h1 id="h-run">Settings</h1>
+        <p class="lead">The defaults work for most logs. Add your organisation's domains so every name under them is hidden, also inside text and links.</p>
+      </header>
+      <div id="options">
+        <div class="setting">
+          <div class="setting-info">
+            <h2>Your organisation</h2>
+            <p>Names under these domains are swapped everywhere. Company names are swapped wherever they appear.</p>
+          </div>
+          <div class="setting-ctl">
+            <label class="flabel" for="org-domains">Domain names</label>
+            <textarea id="org-domains" class="short" spellcheck="false" placeholder="corp.local&#10;company.example"></textarea>
+            <label class="opt"><input type="checkbox" id="keep-other" checked><span>Leave all other domain names readable, so a phishing or malware domain stays visible</span></label>
+            <label class="flabel" for="org-names">Company and brand names</label>
+            <textarea id="org-names" class="short" spellcheck="false" placeholder="Company AG"></textarea>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-info">
+            <h2>IP addresses</h2>
+            <p>Internal and public addresses get different stand-ins, so you can still tell them apart.</p>
+          </div>
+          <div class="setting-ctl">
+            <label class="opt"><input type="radio" name="ipstyle" value="part" checked><span><b>Keep the last two numbers</b>. 10.47.5.17 becomes <code>ip-int-01.5.17</code>, so addresses in the same subnet are easy to spot.</span></label>
+            <label class="opt"><input type="radio" name="ipstyle" value="label"><span><b>Hide the whole address</b>. 10.47.5.17 becomes <code>ip-int-001</code>.</span></label>
+            <label class="opt"><input type="radio" name="ipstyle" value="valid"><span><b>Made-up addresses</b>, like <code>10.0.0.1</code>, for tools that only accept a real address format.</span></label>
+            <label class="opt sep"><input type="checkbox" id="keep-public"><span>Leave public addresses readable, so attackers' addresses stay visible. Your own users' home addresses in VPN and remote-access logins are still swapped.</span></label>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-info">
+            <h2>Inside text</h2>
+            <p>What to look for in fields set to Clean, such as raw log lines and command lines.</p>
+          </div>
+          <div class="setting-ctl">
+            <div class="inline-opts">
+              <label class="opt"><input type="checkbox" id="pat-ipv4" checked><span>IPv4 addresses</span></label>
+              <label class="opt"><input type="checkbox" id="pat-ipv6" checked><span>IPv6 addresses</span></label>
+              <label class="opt"><input type="checkbox" id="pat-email" checked><span>Email addresses</span></label>
+              <label class="opt"><input type="checkbox" id="pat-mac" checked><span>MAC addresses</span></label>
+            </div>
+            <label class="opt"><input type="checkbox" id="pat-windows" checked><span>Windows and Active Directory details: <code>DOMAIN\user</code>, profile folders, <code>\\server</code> shares, SIDs, distinguished names, event message labels and <code>key=value</code> pairs</span></label>
+            <label class="opt"><input type="checkbox" id="pat-secrets" checked><span>Remove passwords and tokens, like <code>password=…</code>, <code>net use</code> passwords and <code>Bearer …</code></span></label>
+            <label class="opt"><input type="checkbox" id="pat-decode" checked><span>Decode PowerShell <code>-EncodedCommand</code>, so it can be read and pseudonymized</span></label>
+          </div>
+        </div>
+        <div class="setting">
+          <div class="setting-info">
+            <h2>For an AI chat</h2>
+            <p>Give the AI enough meaning to work with, without the real names.</p>
+          </div>
+          <div class="setting-ctl">
+            <label class="opt"><input type="checkbox" id="role-tags" checked><span>Add role tags taken from the real names, like <code>host-dc-001</code> for a domain controller and <code>user-adm-001</code> for an admin account</span></label>
+            <label class="opt"><input type="checkbox" id="lookalikes" checked><span>Leave account names that imitate built-in accounts readable, like <code>adminstrator</code> or <code>krbtgt1</code>: they are clues</span></label>
+            <label class="flabel" for="context">Describe important computers, accounts and networks <span class="optional">optional</span></label>
+            <textarea id="context" spellcheck="false" placeholder="dc01 = Primary domain controller, Tier 0&#10;adm-pkorvel = Domain admin of the IT team&#10;10.47.5.0/24 = Server VLAN"></textarea>
+            <p class="hint">One per line: real value = what it is. Describe the role, not who or where: no names of people, places or the company. <button class="linkbtn" id="context-load" type="button">Load a context.txt file</button></p>
+          </div>
+        </div>
+        <details class="setting advanced">
+          <summary class="setting-info"><h2>Advanced</h2><p>Extra words, values to keep, how removed fields look.</p></summary>
+          <div class="setting-ctl">
+            <label class="flabel" for="words">Also swap these words</label>
+            <textarea id="words" class="short" spellcheck="false" placeholder="One per line, for example a project name"></textarea>
+            <p class="hint">For things no field tells this page about. At least 3 characters each.</p>
+            <label class="flabel" for="keep">Never swap these values</label>
+            <textarea id="keep" spellcheck="false"></textarea>
+            <p class="hint">Built-in accounts, groups and placeholders that identify nobody and help the analysis.</p>
+            <p class="flabel">Fields set to Remove</p>
+            <label class="opt"><input type="radio" name="removestyle" value="delete" checked><span>Delete the field</span></label>
+            <label class="opt"><input type="radio" name="removestyle" value="mark"><span>Keep the field and write <code>[REMOVED]</code>, so it is clear something was there</span></label>
+            <label class="opt sep"><input type="checkbox" id="keep-ou"><span>Keep the names of Active Directory organisational units (<code>OU=…</code>). They often name departments and sites.</span></label>
+          </div>
+        </details>
+      </div>
+      <div class="runbar">
+        <button class="btn" id="run-back" type="button">Back</button>
+        <div class="runbar-main">
+          <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
+          <span id="run-status" role="status"></span>
+          <button class="btn go" id="run-btn" type="button">Create pseudonymized copy</button>
+        </div>
+      </div>
+      <div class="note bad" id="run-error" role="alert" hidden></div>
+    </section>
+
+    <section class="step" id="step-results" aria-labelledby="h-results" hidden>
+      <header class="step-head">
+        <p class="step-count">Step 4 of 4</p>
+        <h1 id="h-results">Your files are ready</h1>
+        <p class="lead" id="summary"></p>
+      </header>
+      <div class="note warn" id="stale-note" hidden><p>You changed something. Create the copy again to bring these files up to date. <button class="linkbtn" id="stale-go" type="button">Go to settings</button></p></div>
+      <div id="check"></div>
+
+      <div class="files surface" id="files">
+        <div class="file-row">
+          <div><b>Pseudonymized log</b><p>The log with stand-ins. Share it or paste it into an AI chat after a quick look at "Before and after".</p></div>
+          <div class="file-act"><button class="btn primary" id="dl-file" type="button">Download</button></div>
+        </div>
+        <div class="file-row">
+          <div><b>Context for the AI</b><p>Tells the AI how to read the stand-ins. Paste it before the log.</p></div>
+          <div class="file-act"><button class="btn" id="copy-ctx" type="button">Copy</button><button class="btn" id="dl-ctx" type="button">Download</button></div>
+        </div>
+        <div class="file-row private">
+          <div><b>Swap list</b> <span class="tag">Keep private</span><p>Turns stand-ins back into real names. Load it next time to get the same stand-ins. Never send it with the log.</p></div>
+          <div class="file-act"><button class="btn" id="dl-json" type="button">Download JSON</button><button class="btn" id="dl-csv" type="button">CSV for Excel</button></div>
+        </div>
+      </div>
+
+      <div class="ai-box surface" id="ai-box">
+        <div>
+          <h2>Paste into an AI chat</h2>
+          <p>Copies the context and the log in one go. When the AI answers, open <button class="linkbtn" id="goto-rev" type="button">Put real names back</button> and paste the answer there.</p>
+        </div>
+        <div class="ai-act">
+          <button class="btn primary" id="copy-both" type="button">Copy context and log</button>
+          <span class="hint" id="token-est"></span>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-diff" aria-selected="true" aria-controls="panel-diff">Before and after</button>
+        <button type="button" role="tab" id="tab-list" aria-selected="false" aria-controls="panel-list">Swap list</button>
+        <button type="button" role="tab" id="tab-ctx" aria-selected="false" aria-controls="panel-ctx">Context for the AI</button>
+      </div>
+      <div class="panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff">
+        <div class="panel-head">
+          <button class="btn small" id="pv-prev" type="button">Previous record</button>
+          <button class="btn small" id="pv-next" type="button">Next record</button>
+          <span id="pv-pos"></span>
+        </div>
+        <div class="sides">
+          <div><h3>Before</h3><pre id="pv-before"></pre></div>
+          <div><h3>After</h3><pre id="pv-after"></pre></div>
+        </div>
+      </div>
+      <div class="panel" id="panel-list" role="tabpanel" aria-labelledby="tab-list" hidden>
+        <div class="panel-head">
+          <input class="search" id="list-search" type="search" placeholder="Find a value" aria-label="Find a value in the swap list">
+          <span id="list-count"></span>
+        </div>
+        <div class="tablewrap">
+          <table id="swap-table">
+            <thead><tr><th>Type</th><th>Original</th><th>Stand-in</th><th class="n">Times used</th></tr></thead>
+            <tbody id="swap-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel" id="panel-ctx" role="tabpanel" aria-labelledby="tab-ctx" hidden>
+        <pre id="ctx-pre"></pre>
+      </div>
+
+      <p class="limits">This page finds the values in the fields you set to Swap, your organisation's names, your extra words, and anything shaped like an address, a Windows account or a password. It cannot recognise a person's name or a street address written in plain sentences, so look through a few records before you share the file.</p>
+      <div class="step-nav">
+        <button class="btn" id="results-back" type="button">Back to settings</button>
+        <button class="btn" id="results-new" type="button">Open another log</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="rev" id="mode-rev" role="tabpanel" aria-labelledby="mode-btn-rev" hidden>
+  <header class="step-head">
+    <h1>Put real names back</h1>
+    <p class="lead">Paste the answer you got from the AI. Every stand-in from your swap list turns back into the real value, also inside queries you can run in your SIEM.</p>
+  </header>
+  <div class="fileinfo surface rev-list">
+    <div id="rev-list-text"></div>
+    <button class="btn small" id="rev-list-btn" type="button">Load a swap list</button>
+  </div>
+  <div class="note bad" id="rev-error" role="alert" hidden></div>
+  <div class="rev-cols">
+    <section class="rev-col" aria-labelledby="h-rev-in">
+      <div class="rev-col-head">
+        <h2 id="h-rev-in">Answer from the AI</h2>
+        <button class="linkbtn" id="rev-open" type="button">Open a text file</button>
+      </div>
+      <textarea id="rev-input" class="big" spellcheck="false" aria-labelledby="h-rev-in" placeholder="Paste the AI's answer here. Stand-ins like user-001, host-dc-001 or ip-int-01.5.17 turn back into the real values."></textarea>
+    </section>
+    <section class="rev-col" id="rev-out-step" aria-labelledby="h-rev-out">
+      <div class="rev-col-head">
+        <h2 id="h-rev-out">With the real names</h2>
+        <div class="file-act">
+          <button class="btn small primary" id="rev-copy" type="button" disabled>Copy</button>
+          <button class="btn small" id="rev-dl" type="button" disabled>Download</button>
+        </div>
+      </div>
+      <div class="rev-out surface">
+        <p class="rev-summary" id="rev-summary" role="status">The answer with the real names appears here.</p>
+        <div class="note warn" id="rev-unknown" hidden></div>
+        <pre id="rev-output"></pre>
+      </div>
+    </section>
+  </div>
+  <p class="hint rev-hint">The highlighted values were put back. This text holds real names again, so keep it as private as the original log.</p>
+</div>
+
+<footer class="foot">
+  <p><b>Log Pseudonymizer</b> <span id="app-version">__VERSION__</span>. Open source under the MIT licence.</p>
+  <p>Pseudonymized logs can still count as personal data. Check the result before you share it, and use an AI service your organisation has approved.</p>
+</footer>
+
+<input type="file" id="pick" accept=".json,.ndjson,.jsonl,.log,.txt,.gz,application/json" hidden>
+<input type="file" id="pick-session" accept=".json,application/json" hidden>
+<input type="file" id="pick-context" accept=".txt,.text,.conf,text/plain" hidden>
+<input type="file" id="pick-rev" accept=".txt,.md,.markdown,.log,text/plain" hidden>
+
+<script>
+/*__CORE__*/
+</script>
+<script>
+/*__UI__*/
+</script>
+</body>
+</html>
