@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 (2026-12-24)
+
+- Quick path: opening a log creates the pseudonymized copy right away, with the default choices.
+- The result screen has one main button, "Copy for AI chat". The separate downloads are under "Download files".
+- The field table and the settings are now optional, under "Adjust fields and settings".
+- "Set this field to Clean" fixes the field and creates the copy again in one click.
+- Lines that are not valid JSON are now reported on the result screen.
+- Logs too large for the clipboard are offered as a download instead.
+- Opening another file while a copy is being created replaces that run.
+
 ## 1.0.0 (2026-12-10)
 
 First public release.

@@ -78,6 +78,10 @@ code { font-family: var(--font-data); font-size: .92em; }
 
 /* ---------- layout ---------- */
 .workspace { display: grid; grid-template-columns: 252px minmax(0, 1fr); max-width: 1340px; margin: 0 auto; }
+/* Outside "Adjust" there is only one thing to do, so the list of steps is hidden. */
+.workspace.simple { grid-template-columns: minmax(0, 1fr); max-width: 1080px; }
+.workspace.simple .rail { display: none; }
+.workspace.simple .stage { padding-left: 36px; }
 .rail { position: sticky; top: 0; align-self: start; padding: 30px 18px 30px 26px; }
 .stepper { list-style: none; margin: 0; padding: 0; }
 .stepper li { position: relative; }
@@ -164,7 +168,7 @@ code { font-family: var(--font-data); font-size: .92em; }
 .note p:last-child, .note ul:last-child { margin-bottom: 0; }
 .note ul { margin: 6px 0 0; padding-left: 18px; }
 .note li { margin: 4px 0; }
-.busy { margin: 12px 0 0; color: var(--ink-2); }
+.busy { position: sticky; top: 8px; z-index: 4; margin: 0 0 16px; padding: 10px 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-ctl); color: var(--ink); font-weight: 600; }
 
 /* ---------- the four actions ---------- */
 .m { padding: 1px 7px; border-radius: 3px; font-weight: 600; font-size: 13.5px; }
@@ -259,7 +263,12 @@ textarea:focus, .search:focus { border-color: var(--ink); }
 #run-status { color: var(--ink-2); font-size: 13.5px; }
 
 /* ---------- step 4: results ---------- */
-.files { margin-top: 18px; }
+.more-files { margin-top: 18px; }
+.more-files > summary { padding: 13px 20px; font-weight: 600; cursor: pointer; }
+.more-files[open] > summary { border-bottom: 1px solid var(--rule); }
+.keep-hint { margin: 10px 0 0; }
+.adjust-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; margin-top: 18px; }
+.adjust-line p { margin: 0; }
 .file-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 22px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--rule); }
 .file-row:first-child { border-top: 0; }
 .file-row b { font-weight: 600; font-size: 15.5px; }
@@ -285,7 +294,7 @@ textarea:focus, .search:focus { border-color: var(--ink); }
 pre { margin: 0; font: 12.5px/1.65 var(--font-data); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 560px; overflow: auto; }
 pre mark { background: var(--hl); color: var(--on-hl); padding: 1px 3px; border-radius: 2px; }
 pre del { background: var(--bar); color: var(--on-bar); padding: 1px 3px; border-radius: 2px; }
-.stale #check, .stale .files, .stale .ai-box, .stale .tabs, .stale .panel, .stale .lead { opacity: .35; pointer-events: none; }
+.stale #check, .stale .more-files, .stale .keep-hint, .stale .ai-box, .stale .tabs, .stale .panel, .stale .lead { opacity: .35; pointer-events: none; }
 .limits { margin-top: 24px; max-width: 80ch; font-size: 13.5px; color: var(--ink-2); }
 #check .note { max-width: none; }
 
@@ -322,7 +331,7 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
   .stepper li + li::before { display: none; }
   .stepper button { grid-template-columns: 26px auto; padding: 8px 10px; margin: 0; }
   .stepper small, .rail-note { display: none; }
-  .stage { padding: 22px 16px 80px; }
+  .stage, .workspace.simple .stage { padding: 22px 16px 80px; }
   .setting { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .how { grid-template-columns: minmax(0, 1fr); }
@@ -361,24 +370,24 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
   <p class="offline"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8 3.5 4.3v5c0 4.1 2.7 7.4 6.5 8.9 3.8-1.5 6.5-4.8 6.5-8.9v-5L10 1.8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.9 10 2.2 2.2 4-4.3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Works offline. Your files never leave this browser.</span></p>
 </header>
 
-<div class="workspace" id="mode-anon" role="tabpanel" aria-labelledby="mode-btn-anon">
+<div class="workspace simple" id="mode-anon" role="tabpanel" aria-labelledby="mode-btn-anon">
   <aside class="rail" aria-label="Steps">
     <ol class="stepper">
       <li><button type="button" id="go-open" data-go="open"><span class="num">1</span><span class="lbl"><b>Open a log</b><small id="sub-open">JSON or a SIEM export</small></span></button></li>
       <li><button type="button" id="go-fields" data-go="fields" disabled><span class="num">2</span><span class="lbl"><b>Check the fields</b><small id="sub-fields">What happens to each field</small></span></button></li>
       <li><button type="button" id="go-run" data-go="run" disabled><span class="num">3</span><span class="lbl"><b>Settings</b><small id="sub-run">Your domains, IPs, AI</small></span></button></li>
-      <li><button type="button" id="go-results" data-go="results" disabled><span class="num">4</span><span class="lbl"><b>Download</b><small id="sub-results">Files and swap list</small></span></button></li>
+      <li><button type="button" id="go-results" data-go="results" disabled><span class="num">4</span><span class="lbl"><b>Result</b><small id="sub-results">Copy for the AI</small></span></button></li>
     </ol>
     <p class="rail-note">The same value always gets the same stand-in, so you can still follow a user or a computer across events.</p>
   </aside>
 
   <main class="stage">
+    <p class="busy" id="busy" role="status" hidden></p>
 
     <section class="step" id="step-open" aria-labelledby="h-open">
       <header class="step-head">
-        <p class="step-count">Step 1 of 4</p>
         <h1 id="h-open">Open a log</h1>
-        <p class="lead">Replace the names, computers and addresses in a SIEM log with stand-ins before you share it or paste it into an AI chat. Afterwards, put the real names back into the AI's answer.</p>
+        <p class="lead">Drop a SIEM log. Names, computers and addresses are replaced with stand-ins, and the copy is ready to paste into an AI chat.</p>
       </header>
 
       <figure class="demo surface" aria-label="Example of one log line before and after">
@@ -399,7 +408,6 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
         <div><span class="name" id="file-name"></span><span class="facts" id="file-facts"></span></div>
         <button class="linkbtn" id="pick-again" type="button">Open another file</button>
       </div>
-      <p class="busy" id="busy" role="status" hidden></p>
       <div class="note bad" id="open-error" role="alert" hidden></div>
       <div class="note warn" id="skip-note" hidden></div>
       <div class="note ok" id="session-chip" hidden>
@@ -411,20 +419,20 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
       </div>
 
       <ol class="how" id="how">
-        <li><b>Open a log.</b> It is read by this browser. Nothing is uploaded.</li>
-        <li><b>Check and create.</b> You get a pseudonymized copy, a context file for the AI and a private swap list.</li>
-        <li><b>Ask the AI, then restore.</b> Paste the AI's answer under "Put real names back" to see the real names again.</li>
+        <li><b>Drop the log.</b> The names are hidden right away. Nothing is uploaded.</li>
+        <li><b>Copy for AI chat.</b> One button copies the log and an explanation for the AI.</li>
+        <li><b>Put real names back.</b> Paste the AI's answer to see the real names again.</li>
       </ol>
 
       <div class="step-nav" id="open-nav" hidden>
         <span></span>
-        <button class="btn primary" id="open-next" type="button">Continue to the fields</button>
+        <button class="btn primary" id="open-next" type="button">Back to the result</button>
       </div>
     </section>
 
     <section class="step" id="step-fields" aria-labelledby="h-fields" hidden>
       <header class="step-head">
-        <p class="step-count">Step 2 of 4</p>
+        <p class="step-count">Adjust (optional)</p>
         <h1 id="h-fields">Check the fields</h1>
         <p class="lead" id="fields-lead">Each field got a first guess from its name and values. Check the guesses: you know your data better than this page does.</p>
       </header>
@@ -461,16 +469,19 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
       </div>
       <p class="hint" id="nested-hint" hidden>A › in a field name means the field sits inside JSON text, like the message field of a Rapid7 export. That text is opened, handled field by field, and written back.</p>
       <div class="step-nav">
-        <button class="btn" id="fields-back" type="button">Back</button>
-        <button class="btn primary" id="fields-next" type="button">Continue to settings</button>
+        <button class="btn" id="fields-back" type="button">Back to the result</button>
+        <div class="file-act">
+          <button class="btn" id="fields-next" type="button">Settings</button>
+          <button class="btn primary" id="fields-run" type="button">Create again</button>
+        </div>
       </div>
     </section>
 
     <section class="step" id="step-run" aria-labelledby="h-run" hidden>
       <header class="step-head">
-        <p class="step-count">Step 3 of 4</p>
+        <p class="step-count">Adjust (optional)</p>
         <h1 id="h-run">Settings</h1>
-        <p class="lead">The defaults work for most logs. Add your organisation's domains so every name under them is hidden, also inside text and links.</p>
+        <p class="lead">The defaults work for most logs. Add your organisation's domains so every name under them is hidden, also inside text and links. You can also <button class="linkbtn" id="to-fields" type="button">check the fields one by one</button>.</p>
       </header>
       <div id="options">
         <div class="setting">
@@ -545,7 +556,7 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
         </details>
       </div>
       <div class="runbar">
-        <button class="btn" id="run-back" type="button">Back</button>
+        <button class="btn" id="run-back" type="button">Back to the result</button>
         <div class="runbar-main">
           <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
           <span id="run-status" role="status"></span>
@@ -557,37 +568,47 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
 
     <section class="step" id="step-results" aria-labelledby="h-results" hidden>
       <header class="step-head">
-        <p class="step-count">Step 4 of 4</p>
-        <h1 id="h-results">Your files are ready</h1>
+        <h1 id="h-results">Ready to paste</h1>
         <p class="lead" id="summary"></p>
       </header>
-      <div class="note warn" id="stale-note" hidden><p>You changed something. Create the copy again to bring these files up to date. <button class="linkbtn" id="stale-go" type="button">Go to settings</button></p></div>
+      <div class="note warn" id="stale-note" hidden><p>You changed something. Create the copy again to bring it up to date.</p><p><button class="btn small primary" id="stale-run" type="button">Create again</button> <button class="linkbtn" id="stale-go" type="button">Go to settings</button></p></div>
       <div id="check"></div>
-
-      <div class="files surface" id="files">
-        <div class="file-row">
-          <div><b>Pseudonymized log</b><p>The log with stand-ins. Share it or paste it into an AI chat after a quick look at "Before and after".</p></div>
-          <div class="file-act"><button class="btn primary" id="dl-file" type="button">Download</button></div>
-        </div>
-        <div class="file-row">
-          <div><b>Context for the AI</b><p>Tells the AI how to read the stand-ins. Paste it before the log.</p></div>
-          <div class="file-act"><button class="btn" id="copy-ctx" type="button">Copy</button><button class="btn" id="dl-ctx" type="button">Download</button></div>
-        </div>
-        <div class="file-row private">
-          <div><b>Swap list</b> <span class="tag">Keep private</span><p>Turns stand-ins back into real names. Load it next time to get the same stand-ins. Never send it with the log.</p></div>
-          <div class="file-act"><button class="btn" id="dl-json" type="button">Download JSON</button><button class="btn" id="dl-csv" type="button">CSV for Excel</button></div>
-        </div>
-      </div>
 
       <div class="ai-box surface" id="ai-box">
         <div>
-          <h2>Paste into an AI chat</h2>
-          <p>Copies the context and the log in one go. When the AI answers, open <button class="linkbtn" id="goto-rev" type="button">Put real names back</button> and paste the answer there.</p>
+          <h2>Paste into your AI chat</h2>
+          <p>Copies the log together with a short explanation for the AI. When the AI answers, open <button class="linkbtn" id="goto-rev" type="button">Put real names back</button> and paste the answer there.</p>
         </div>
         <div class="ai-act">
-          <button class="btn primary" id="copy-both" type="button">Copy context and log</button>
+          <button class="btn go" id="copy-both" type="button">Copy for AI chat</button>
+          <button class="btn go" id="hero-dl" type="button" hidden>Download pseudonymized log</button>
+          <button class="btn" id="hero-ctx" type="button" hidden>Copy context for the AI</button>
           <span class="hint" id="token-est"></span>
         </div>
+      </div>
+      <p class="hint keep-hint">Real names can be put back as long as this tab stays open. For later, <button class="linkbtn" id="save-list" type="button">save the swap list</button> and keep it private.</p>
+
+      <details class="more-files surface" id="more-files">
+        <summary>Download files</summary>
+        <div class="files" id="files">
+          <div class="file-row">
+            <div><b>Pseudonymized log</b><p>The log with stand-ins. Share it or paste it into an AI chat after a quick look at "Before and after".</p></div>
+            <div class="file-act"><button class="btn" id="dl-file" type="button">Download</button></div>
+          </div>
+          <div class="file-row">
+            <div><b>Context for the AI</b><p>Tells the AI how to read the stand-ins. Paste it before the log.</p></div>
+            <div class="file-act"><button class="btn" id="copy-ctx" type="button">Copy</button><button class="btn" id="dl-ctx" type="button">Download</button></div>
+          </div>
+          <div class="file-row private">
+            <div><b>Swap list</b> <span class="tag">Keep private</span><p>Turns stand-ins back into real names. Load it next time to get the same stand-ins. Never send it with the log.</p></div>
+            <div class="file-act"><button class="btn" id="dl-json" type="button">Download JSON</button><button class="btn" id="dl-csv" type="button">CSV for Excel</button></div>
+          </div>
+        </div>
+      </details>
+
+      <div class="adjust-line">
+        <p>Something missed, or hidden that should stay readable? <button class="linkbtn" id="adjust-btn" type="button">Adjust fields and settings</button></p>
+        <button class="btn" id="results-new" type="button">Open another log</button>
       </div>
 
       <div class="tabs" role="tablist">
@@ -623,10 +644,6 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
       </div>
 
       <p class="limits">This page finds the values in the fields you set to Swap, your organisation's names, your extra words, and anything shaped like an address, a Windows account or a password. It cannot recognise a person's name or a street address written in plain sentences, so look through a few records before you share the file.</p>
-      <div class="step-nav">
-        <button class="btn" id="results-back" type="button">Back to settings</button>
-        <button class="btn" id="results-new" type="button">Open another log</button>
-      </div>
     </section>
   </main>
 </div>
@@ -668,7 +685,7 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
 </div>
 
 <footer class="foot">
-  <p><b>Log Pseudonymizer</b> <span id="app-version">1.0.0</span>. Open source under the MIT licence.</p>
+  <p><b>Log Pseudonymizer</b> <span id="app-version">1.1.0</span>. Open source under the MIT licence.</p>
   <p>Pseudonymized logs can still count as personal data. Check the result before you share it, and use an AI service your organisation has approved.</p>
 </footer>
 
@@ -2333,7 +2350,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     name: '', size: 0, parsed: null, fields: null, rules: new Map(), records: null,
     session: null, sessionName: '', revList: null, revResult: null,
     filter: 'all', query: '', showAll: false,
-    result: null, running: false, pv: 0, listQuery: '', lastText: null
+    result: null, running: false, runId: 0, pv: 0, listQuery: '', lastText: null
   };
 
   /* ---------- reading files ---------- */
@@ -2381,6 +2398,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   function go(name) {
     if (!reachable(name)) return;
     st.step = name;
+    document.querySelector('.workspace').classList.toggle('simple', name === 'open' || name === 'results');
     STEPS.forEach(function (k) { $('step-' + k).hidden = k !== name; });
     updateRail();
     var top = document.querySelector('.workspace');
@@ -2404,7 +2422,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     } else {
       $('sub-fields').textContent = 'What happens to each field';
     }
-    $('sub-results').textContent = !st.result ? 'Files and swap list'
+    $('open-nav').hidden = !st.result;
+    $('fields-back').textContent = $('run-back').textContent = st.result ? 'Back to the result' : 'Back';
+    $('sub-results').textContent = !st.result ? 'Copy for the AI'
       : $('step-results').classList.contains('stale') ? 'Out of date: create again' : 'Ready';
   }
   function counts() {
@@ -2442,6 +2462,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   }
 
   function openFile(file) {
+    cancelRun();
     go('open');
     showError('');
     if (file.size > SIZE_LIMIT) { showError(tooBig(file.size)); return; }
@@ -2454,7 +2475,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     }).catch(function (e) {
       if (e && e.message === 'NOGZIP') showError('This file is gzip-compressed and this browser cannot unpack it. Unpack it first, or open this page in a current version of Chrome, Edge or Firefox.');
       else showError('This file could not be read. ' + ((e && e.message) || ''));
-    }).then(function () { setBusy(''); });
+    }).then(function () { if (!st.running) setBusy(''); });
   }
 
   function loadText(text, name, size) {
@@ -2489,7 +2510,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     renderFilters();
     renderFields();
     renderRunButton();
-    go('fields');
+    run();
   }
 
   function single() { return st.parsed.format === 'json-object' && !st.records.label; }
@@ -2498,7 +2519,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     var p = st.parsed, n = p.docs.length;
     $('drop').hidden = true;
     $('fileinfo').hidden = false;
-    $('open-nav').hidden = false;
     $('how').hidden = true;
     document.querySelector('.demo').hidden = true;
     $('file-name').textContent = st.name;
@@ -2535,7 +2555,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     runReverse();
     showError('');
     revError('');
-    markStale();
+    if (st.running) run(); else markStale();
   }
 
   function openSessionFile(file, onError) {
@@ -2543,7 +2563,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
       var o;
       try { o = JSON.parse(decode(buf)); } catch (e) { o = null; }
       if (!isSession(o)) {
-        onError('This is not a swap list from this page. Choose the JSON file you saved with "Download swap list (JSON)".');
+        onError('This is not a swap list from this page. Choose the JSON file you saved with "save the swap list".');
         return;
       }
       applySession(o, file.name);
@@ -2755,16 +2775,33 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     $('run-btn').textContent = 'Create pseudonymized copy' + (single() ? '' : ' of ' + count(st.records.items.length, 'record', 'records'));
   }
 
-  function setProgress(x) { $('progress-bar').style.width = Math.round(x * 100) + '%'; }
+  function setProgress(x) {
+    var pct = Math.round(x * 100) + '%';
+    $('progress-bar').style.width = pct;
+    if (st.running && st.step !== 'run') setBusy('Hiding names… ' + pct);
+  }
 
-  function run() {
-    if (st.running || !st.parsed) return;
-    st.running = true;
-    $('run-btn').disabled = true;
-    $('run-error').hidden = true;
-    $('progress').hidden = false;
-    $('run-status').textContent = 'Working…';
+  /* The settings step has its own progress bar. Everywhere else the line at the top of the page shows the progress. */
+  function showRunning(on) {
+    st.running = on;
+    ['run-btn', 'fields-run', 'stale-run'].forEach(function (id) { $(id).disabled = on; });
+    $('progress').hidden = !on;
+    $('run-status').textContent = on ? 'Working…' : '';
     setProgress(0);
+    if (!on) setBusy('');
+  }
+  function cancelRun() {
+    st.runId++;
+    if (st.running) showRunning(false);
+  }
+
+  /* Starting again while a run is going replaces that run, so the result always has the latest choices. */
+  function run() {
+    if (!st.parsed) return;
+    cancelRun();
+    var id = st.runId;
+    $('run-error').hidden = true;
+    showRunning(true);
 
     var parsed = st.parsed, docs = parsed.docs, n = docs.length;
     var opts = readOptions();
@@ -2795,9 +2832,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
       setProgress(n ? 0.3 + 0.7 * i / n : 1);
       return i >= n;
     }
-    function loop() { return tick().then(function () { return slice() ? null : loop(); }); }
+    function loop() { return tick().then(function () { return id !== st.runId || slice() ? null : loop(); }); }
 
     loop().then(function () {
+      if (id !== st.runId) return;
       if (chunk) { parts.push(chunk); size += chunk.length; }
       if (n === 0) { parts = ['[]\n']; size = 3; }
       var ctx = eng.aiContext();
@@ -2819,14 +2857,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
       renderResult();
       renderRevList();
     }).catch(function (e) {
-      $('run-error').hidden = false;
-      $('run-error').textContent = 'Something went wrong: ' + ((e && e.message) || e) + '. Nothing was saved. If the file is very large, try splitting it.';
-    }).then(function () {
-      st.running = false;
-      $('run-btn').disabled = false;
-      $('progress').hidden = true;
-      $('run-status').textContent = '';
-    });
+      if (id !== st.runId) return;
+      var msg = 'Something went wrong: ' + ((e && e.message) || e) + '. Nothing was saved. If the file is very large, try splitting it.';
+      if (st.step === 'run') { $('run-error').hidden = false; $('run-error').textContent = msg; }
+      else { go('open'); showError(msg); }
+    }).then(function () { if (id === st.runId) showRunning(false); });
   }
 
   /* ---------- step 4: results ---------- */
@@ -2835,7 +2870,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     st.result = null;
     $('step-results').classList.remove('stale');
     $('stale-note').hidden = true;
-    if (st.step === 'results') go('fields'); else updateRail();
+    if (st.step === 'results') go('open'); else updateRail();
   }
   function markStale() {
     if (!st.result) return;
@@ -2848,6 +2883,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     var n = el('div', 'note ' + cls);
     if (lead) n.appendChild(el('p', null, lead));
     return n;
+  }
+
+  function goButton(step, text) {
+    var b = el('button', 'linkbtn', text);
+    b.type = 'button';
+    b.setAttribute('data-goto', step);
+    return b;
   }
 
   function renderResult() {
@@ -2868,10 +2910,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
 
     var check = $('check');
     check.textContent = '';
+    if (st.parsed.skipped) check.appendChild(note('warn', $('skip-note').textContent));
     if (!used && !eng.stats.removed) {
-      check.appendChild(note('warn', 'Nothing was swapped or removed, so the copy is the same as the original. Set the identifying fields to Swap in step 2.'));
+      var none = note('warn', 'Nothing was swapped or removed, so the copy may still hold real names. ');
+      none.firstChild.appendChild(goButton('fields', 'Set the identifying fields to Swap'));
+      check.appendChild(none);
     } else if (eng.leftovers.size) {
-      var warn = note('warn', count(eng.leftovers.size, 'field you set to Keep still contains', 'fields you set to Keep still contain') + ' values that were swapped elsewhere:');
+      var warn = note('warn', count(eng.leftovers.size, 'field that is kept as it is still contains', 'fields that are kept as they are still contain') + ' values that were swapped elsewhere:');
       var ul = el('ul');
       eng.leftovers.forEach(function (l) {
         var li = el('li');
@@ -2888,7 +2933,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
       warn.appendChild(ul);
       check.appendChild(warn);
     } else {
-      check.appendChild(note('ok', 'Checked: none of the swapped values is left in the fields you set to Keep.'));
+      check.appendChild(note('ok', 'Checked: none of the swapped values is left in the fields that are kept as they are.'));
     }
 
     var looks = eng.lookalikes(), kp = eng.keptPublic(), ext = eng.keptExternal();
@@ -2904,9 +2949,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
           (kp.userIps ? ' ' + count(kp.userIps, 'home address of your own users was', 'home addresses of your own users were') + ' swapped all the same.' : '')));
       }
       if (ext.length) {
-        ul2.appendChild(el('li', null, count(ext.length, 'domain name', 'domain names') + ' outside your organisation: ' +
+        var le = el('li', null, count(ext.length, 'domain name', 'domain names') + ' outside your organisation: ' +
           listWithMore(ext.map(function (x) { return x.value + ' (' + fmt(x.count) + ')'; }), 8) +
-          '. If one of them is yours, add it under "Your organisation" in the settings and create the copy again.'));
+          '. Is one of them yours? ');
+        le.appendChild(goButton('run', 'Add it to your domains'));
+        ul2.appendChild(le);
       }
       info.appendChild(ul2);
       check.appendChild(info);
@@ -2922,12 +2969,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
       check.appendChild(cn);
     }
 
-    var est = $('token-est');
-    if (res.logText === null) {
-      $('copy-both').disabled = true;
-      est.textContent = 'The log is too large to copy. Download it instead.';
+    var est = $('token-est'), large = res.logText === null;
+    $('copy-both').hidden = large;
+    $('hero-dl').hidden = $('hero-ctx').hidden = !large;
+    $('h-results').textContent = large ? 'Ready to download' : 'Ready to paste';
+    if (large) {
+      est.textContent = 'The log is too large to copy. Attach the file instead.';
     } else {
-      $('copy-both').disabled = false;
       est.textContent = 'About ' + fmt(Math.round((res.ctx.text.length + res.logText.length) / 4)) + ' tokens, a rough count.';
     }
     $('ctx-pre').textContent = res.ctx.text;
@@ -3178,11 +3226,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     var b = e.target.closest ? e.target.closest('button[data-go]') : null;
     if (b && !b.disabled) go(b.getAttribute('data-go'));
   });
-  $('open-next').addEventListener('click', function () { go('fields'); });
-  $('fields-back').addEventListener('click', function () { go('open'); });
+  function backToResult() { go(st.result ? 'results' : 'open'); }
+  $('open-next').addEventListener('click', function () { go('results'); });
+  $('fields-back').addEventListener('click', backToResult);
+  $('fields-run').addEventListener('click', run);
   $('fields-next').addEventListener('click', function () { go('run'); });
-  $('run-back').addEventListener('click', function () { go('fields'); });
-  $('results-back').addEventListener('click', function () { go('run'); });
+  $('run-back').addEventListener('click', backToResult);
+  $('to-fields').addEventListener('click', function () { go('fields'); });
+  $('adjust-btn').addEventListener('click', function () { go('run'); });
+  $('stale-run').addEventListener('click', run);
   $('stale-go').addEventListener('click', function () { go('run'); });
   $('results-new').addEventListener('click', function () { go('open'); $('pick').click(); });
 
@@ -3282,23 +3334,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   $('run-btn').addEventListener('click', run);
 
   $('check').addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('button[data-fix]') : null;
+    var b = e.target.closest ? e.target.closest('button[data-fix], button[data-goto]') : null;
     if (!b) return;
-    var path = b.getAttribute('data-fix');
-    if (setAction(path, 'clean')) {
-      var tr = rowFor(path);
-      if (tr) refreshRow(tr);
-      renderFilters();
-    }
+    if (b.hasAttribute('data-goto')) { go(b.getAttribute('data-goto')); return; }
+    if (!setAction(b.getAttribute('data-fix'), 'clean')) return;
+    var tr = rowFor(b.getAttribute('data-fix'));
+    if (tr) refreshRow(tr);
+    renderFilters();
     b.replaceWith(document.createTextNode('Set to Clean.'));
-    markStale();
+    run();
   });
 
-  $('dl-file').addEventListener('click', function () {
+  function saveLog() {
     if (!st.result) return;
     var n = baseName();
     download(st.result.blob, n.base + '.pseudonymized' + n.ext);
-  });
+  }
+  function saveList() {
+    if (!st.result) return;
+    download(new Blob([sessionJson()], { type: 'application/json' }), baseName().base + '.swap-list.json');
+  }
+  function copyContext() { if (st.result) copyText(st.result.ctx.text, this); }
+  $('dl-file').addEventListener('click', saveLog);
+  $('hero-dl').addEventListener('click', saveLog);
   $('dl-ctx').addEventListener('click', function () {
     if (!st.result) return;
     download(new Blob([st.result.ctx.text], { type: 'text/plain;charset=utf-8' }), baseName().base + '.ai-context.txt');
@@ -3307,12 +3365,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = Core;
     if (!st.result) return;
     download(new Blob([Core.toCsv(st.result.mappings)], { type: 'text/csv' }), baseName().base + '.swap-list.csv');
   });
-  $('dl-json').addEventListener('click', function () {
-    if (!st.result) return;
-    download(new Blob([sessionJson()], { type: 'application/json' }), baseName().base + '.swap-list.json');
-  });
+  $('dl-json').addEventListener('click', saveList);
+  $('save-list').addEventListener('click', saveList);
   $('copy-both').addEventListener('click', function () { if (st.result && st.result.logText !== null) copyText(aiText(), this); });
-  $('copy-ctx').addEventListener('click', function () { if (st.result) copyText(st.result.ctx.text, this); });
+  $('copy-ctx').addEventListener('click', copyContext);
+  $('hero-ctx').addEventListener('click', copyContext);
 
   $('tab-list').addEventListener('click', function () { showTab('list'); });
   $('tab-diff').addEventListener('click', function () { showTab('diff'); });

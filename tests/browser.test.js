@@ -18,6 +18,7 @@ function log(...a) { console.log(...a); }
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 }, acceptDownloads: true });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
   const page = await ctx.newPage();
+  page.setDefaultTimeout(10000);   // a missing button fails quickly; creating a copy has its own limit in ready()
   const problems = [], requests = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => problems.push('pageerror: ' + e.message));
@@ -32,17 +33,35 @@ function log(...a) { console.log(...a); }
     const r = document.getElementById('step-results');
     return !document.getElementById('run-btn').disabled && !r.hidden && !r.classList.contains('stale');
   }, null, { timeout: 240000 });
-  const createCopy = async () => { await page.click('#go-run'); await page.click('#run-btn'); await ready(); };
 
   await page.goto(PAGE);
   await page.waitForTimeout(1500);
   await shot('screenshot-start.png');
   assert.strictEqual(await page.isDisabled('#go-fields'), true, 'later steps are locked before a file is open');
+  assert(await page.isHidden('.rail') && await page.isHidden('#open-nav'), 'the start page shows only what is needed');
 
   // ---------- sample data: a Rapid7 export with JSON inside "message" ----------
+  // The quick path: opening a log leads straight to a copy that is ready to paste.
   await page.click('#sample-btn');
+  await ready();
+  assert(await page.isHidden('#step-open') && await page.isHidden('.rail') && await page.isHidden('#files'));
+  assert(await page.isVisible('#copy-both') && await page.isHidden('#hero-dl'));
+  const quick = fs.readFileSync(await grab('#save-list'), 'utf8');
+  assert.strictEqual(JSON.parse(quick).format, 'log-pseudonymizer-swap-list');
+  await page.click('#more-files summary');
+  const quickOut = fs.readFileSync(await grab('#dl-file'), 'utf8');
+  for (const s of ['r.velnik', 't.ondraso', 'Rina Velnik', 'orvanta', '10.47.', '152.78.124.', 'Winter2026', 'fs01', 'svc-backup', 'dc01']) {
+    assert(!quickOut.includes(s), 'leak on the quick path: ' + s);
+  }
+  await page.click('#more-files summary');
+  await shot('screenshot-quick.png');
+  log('quick path: ready without a click');
+
+  // ---------- adjust: the field table ----------
+  await page.click('#adjust-btn');
+  assert(await page.isVisible('.rail') && await page.isVisible('#step-run'));
+  await page.click('#to-fields');
   await page.waitForSelector('#step-fields:not([hidden])');
-  assert(await page.isHidden('#step-open'));
   log('lead:', await page.textContent('#fields-lead'));
   log('rail:', (await page.textContent('.stepper')).replace(/\s+/g, ' ').trim());
   const rows = Object.fromEntries(await page.$$eval('#fields-body tr', trs => trs.map(tr => [tr.getAttribute('data-path'), tr.className])));
@@ -68,6 +87,7 @@ function log(...a) { console.log(...a); }
   await shot('screenshot-results.png');
 
   // downloads
+  await page.click('#more-files summary');
   const fOut = await grab('#dl-file'), fCtx = await grab('#dl-ctx'), fCsv = await grab('#dl-csv'), fJson = await grab('#dl-json');
   log('downloaded:', [fOut, fCtx, fCsv, fJson].map(p => path.basename(p)).join(', '));
   const outText = fs.readFileSync(fOut, 'utf8'), ctxText = fs.readFileSync(fCtx, 'utf8');
@@ -104,15 +124,17 @@ function log(...a) { console.log(...a); }
   assert((await page.textContent('#list-count')).includes('values'));
 
   // a changed setting marks the files as out of date
-  await page.click('#go-run');
+  await page.click('#adjust-btn');
   await page.check('#keep-public');
   await page.click('#go-results');
   assert(await page.isVisible('#stale-note'));
   log('rail after a change:', await page.textContent('#sub-results'));
   await page.click('#stale-go');
   await page.uncheck('#keep-public');
-  await page.click('#run-btn');
+  await page.click('#run-back');
+  await page.click('#stale-run');
   await ready();
+  assert(await page.isHidden('#stale-note'));
 
   // ---------- put the real names back ----------
   const tok = v => sess.mappings.find(m => m.original === v).replacement;
@@ -150,17 +172,15 @@ function log(...a) { console.log(...a); }
 
   // a second run with the loaded swap list gives the same stand-ins and restores the settings
   await page.click('#mode-btn-anon');
-  await page.click('#go-open');
   await page.click('#sample-btn');
-  await page.click('#go-run');
+  await ready();
   assert.strictEqual(await page.inputValue('#org-domains'), 'orvanta-labs.example');
   assert((await page.inputValue('#context')).includes('dc01 = Primary'));
-  await page.click('#run-btn');
-  await ready();
+  await page.click('#more-files summary');
   const out2 = JSON.parse(fs.readFileSync(await grab('#dl-file'), 'utf8'));
   assert.strictEqual(out2.events[2].message, out.events[2].message);
   log('second run reused the stand-ins');
-  await page.click('#go-run');
+  await page.click('#adjust-btn');
   await page.fill('#org-domains', '');      // the loaded swap list brought these settings back; start clean
   await page.fill('#context', '');
 
@@ -178,7 +198,7 @@ function log(...a) { console.log(...a); }
     fs.writeFileSync(path.join(DL, name), buf);
     await page.setInputFiles('#pick', path.join(DL, name));
     await page.waitForFunction(n => document.getElementById('file-name').textContent === n, name.replace(/\.gz$/, ''));
-    await createCopy();
+    await ready();
     const text = fs.readFileSync(await grab('#dl-file'), 'utf8');
     for (const s of ['brüvatek', 'ondraso', 'bruevatek', '10.1.2', '152.78.124.', 'uni.example']) assert(!text.includes(s), name + ': leak ' + s);
     if (name === 'elastic.json') assert.strictEqual(JSON.parse(text).hits.hits.length, 2);
@@ -186,12 +206,43 @@ function log(...a) { console.log(...a); }
     log('format ok:', name, '|', await page.textContent('#file-facts'));
   }
 
+  // ---------- a field wrongly set to Keep: one click cleans it and creates the copy again ----------
+  await page.click('#adjust-btn');
+  await page.click('#go-fields');
+  await page.click('tr[data-path="message"] button[data-act="keep"]');
+  await page.click('#fields-run');
+  await ready();
+  assert(fs.readFileSync(await grab('#dl-file'), 'utf8').includes('Login by e.brüvatek'));
+  await page.click('#check button[data-fix="message"]');
+  await ready();
+  assert.strictEqual(await page.$$eval('#check button[data-fix]', b => b.length), 0);
+  assert(!fs.readFileSync(await grab('#dl-file'), 'utf8').includes('brüvatek'));
+  log('one-click fix: ok');
+
+  // ---------- broken lines are reported next to the copy button ----------
+  fs.writeFileSync(path.join(DL, 'broken.ndjson'), JSON.stringify(recs[0]) + '\n{"cut off\n' + JSON.stringify(recs[1]) + '\n');
+  await page.setInputFiles('#pick', path.join(DL, 'broken.ndjson'));
+  await page.waitForFunction(() => document.getElementById('file-name').textContent === 'broken.ndjson');
+  await ready();
+  assert((await page.textContent('#check')).includes('1 line was not valid JSON'), await page.textContent('#check'));
+
+  // ---------- a log too large for the clipboard is offered as a download ----------
+  const big = JSON.stringify({ user: 'e.brüvatek', message: 'x'.repeat(1000) }) + '\n';
+  fs.writeFileSync(path.join(DL, 'big.ndjson'), big.repeat(27000));
+  await page.setInputFiles('#pick', path.join(DL, 'big.ndjson'));
+  await page.waitForFunction(() => document.getElementById('file-name').textContent === 'big.ndjson');
+  await ready();
+  assert(await page.isHidden('#copy-both') && await page.isVisible('#hero-dl') && await page.isVisible('#hero-ctx'));
+  assert(!fs.readFileSync(await grab('#hero-dl'), 'utf8').includes('brüvatek'));
+  log('large log: offered as a download');
+
   // ---------- hostile content is shown as text, never run ----------
   const evil = '<img src=x onerror="window.__pwned=1">';
   fs.writeFileSync(path.join(DL, 'evil.json'), JSON.stringify([{ user: evil, ['<b onmouseover=window.__pwned=1>k</b>']: 'v', message: 'hi ' + evil + ' <script>window.__pwned=1<\/script>', src_ip: '8.8.8.8', nested: JSON.stringify({ user: evil }) }]));
   await page.setInputFiles('#pick', path.join(DL, 'evil.json'));
   await page.waitForFunction(() => document.getElementById('file-name').textContent === 'evil.json');
-  await createCopy();
+  await ready();
+  assert(await page.isVisible('#copy-both'));
   await page.click('#mode-btn-rev');
   await page.fill('#rev-input', evil + ' user-001');
   await page.waitForTimeout(400);
@@ -204,13 +255,15 @@ function log(...a) { console.log(...a); }
   if (SHOTS) {
     const dark = await browser.newContext({ viewport: { width: 1360, height: 860 }, colorScheme: 'dark' });
     const p2 = await dark.newPage();
-    await p2.goto(PAGE); await p2.click('#sample-btn'); await p2.click('#go-run'); await p2.click('#run-btn');
+    await p2.goto(PAGE); await p2.click('#sample-btn');
     await p2.waitForSelector('#step-results:not([hidden])'); await p2.waitForTimeout(800);
     await p2.screenshot({ path: path.join(SHOTS, 'screenshot-dark.png') });
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const p3 = await phone.newPage();
     await p3.goto(PAGE); await p3.waitForTimeout(1500);
     await p3.screenshot({ path: path.join(SHOTS, 'screenshot-phone.png'), fullPage: true });
+    await p3.click('#sample-btn'); await p3.waitForSelector('#step-results:not([hidden])'); await p3.waitForTimeout(500);
+    await p3.screenshot({ path: path.join(SHOTS, 'screenshot-phone-result.png') });
   }
 
   log('network requests made by the page:', requests.length, requests);

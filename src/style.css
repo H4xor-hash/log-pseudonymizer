@@ -67,6 +67,10 @@ code { font-family: var(--font-data); font-size: .92em; }
 
 /* ---------- layout ---------- */
 .workspace { display: grid; grid-template-columns: 252px minmax(0, 1fr); max-width: 1340px; margin: 0 auto; }
+/* Outside "Adjust" there is only one thing to do, so the list of steps is hidden. */
+.workspace.simple { grid-template-columns: minmax(0, 1fr); max-width: 1080px; }
+.workspace.simple .rail { display: none; }
+.workspace.simple .stage { padding-left: 36px; }
 .rail { position: sticky; top: 0; align-self: start; padding: 30px 18px 30px 26px; }
 .stepper { list-style: none; margin: 0; padding: 0; }
 .stepper li { position: relative; }
@@ -153,7 +157,7 @@ code { font-family: var(--font-data); font-size: .92em; }
 .note p:last-child, .note ul:last-child { margin-bottom: 0; }
 .note ul { margin: 6px 0 0; padding-left: 18px; }
 .note li { margin: 4px 0; }
-.busy { margin: 12px 0 0; color: var(--ink-2); }
+.busy { position: sticky; top: 8px; z-index: 4; margin: 0 0 16px; padding: 10px 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-ctl); color: var(--ink); font-weight: 600; }
 
 /* ---------- the four actions ---------- */
 .m { padding: 1px 7px; border-radius: 3px; font-weight: 600; font-size: 13.5px; }
@@ -248,7 +252,12 @@ textarea:focus, .search:focus { border-color: var(--ink); }
 #run-status { color: var(--ink-2); font-size: 13.5px; }
 
 /* ---------- step 4: results ---------- */
-.files { margin-top: 18px; }
+.more-files { margin-top: 18px; }
+.more-files > summary { padding: 13px 20px; font-weight: 600; cursor: pointer; }
+.more-files[open] > summary { border-bottom: 1px solid var(--rule); }
+.keep-hint { margin: 10px 0 0; }
+.adjust-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; margin-top: 18px; }
+.adjust-line p { margin: 0; }
 .file-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 22px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--rule); }
 .file-row:first-child { border-top: 0; }
 .file-row b { font-weight: 600; font-size: 15.5px; }
@@ -274,7 +283,7 @@ textarea:focus, .search:focus { border-color: var(--ink); }
 pre { margin: 0; font: 12.5px/1.65 var(--font-data); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 560px; overflow: auto; }
 pre mark { background: var(--hl); color: var(--on-hl); padding: 1px 3px; border-radius: 2px; }
 pre del { background: var(--bar); color: var(--on-bar); padding: 1px 3px; border-radius: 2px; }
-.stale #check, .stale .files, .stale .ai-box, .stale .tabs, .stale .panel, .stale .lead { opacity: .35; pointer-events: none; }
+.stale #check, .stale .more-files, .stale .keep-hint, .stale .ai-box, .stale .tabs, .stale .panel, .stale .lead { opacity: .35; pointer-events: none; }
 .limits { margin-top: 24px; max-width: 80ch; font-size: 13.5px; color: var(--ink-2); }
 #check .note { max-width: none; }
 
@@ -311,7 +320,7 @@ textarea.big.over { border: 2px dashed var(--ink); background: var(--hl); color:
   .stepper li + li::before { display: none; }
   .stepper button { grid-template-columns: 26px auto; padding: 8px 10px; margin: 0; }
   .stepper small, .rail-note { display: none; }
-  .stage { padding: 22px 16px 80px; }
+  .stage, .workspace.simple .stage { padding: 22px 16px 80px; }
   .setting { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .how { grid-template-columns: minmax(0, 1fr); }

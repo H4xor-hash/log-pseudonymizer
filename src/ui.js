@@ -37,7 +37,7 @@
     name: '', size: 0, parsed: null, fields: null, rules: new Map(), records: null,
     session: null, sessionName: '', revList: null, revResult: null,
     filter: 'all', query: '', showAll: false,
-    result: null, running: false, pv: 0, listQuery: '', lastText: null
+    result: null, running: false, runId: 0, pv: 0, listQuery: '', lastText: null
   };
 
   /* ---------- reading files ---------- */
@@ -85,6 +85,7 @@
   function go(name) {
     if (!reachable(name)) return;
     st.step = name;
+    document.querySelector('.workspace').classList.toggle('simple', name === 'open' || name === 'results');
     STEPS.forEach(function (k) { $('step-' + k).hidden = k !== name; });
     updateRail();
     var top = document.querySelector('.workspace');
@@ -108,7 +109,9 @@
     } else {
       $('sub-fields').textContent = 'What happens to each field';
     }
-    $('sub-results').textContent = !st.result ? 'Files and swap list'
+    $('open-nav').hidden = !st.result;
+    $('fields-back').textContent = $('run-back').textContent = st.result ? 'Back to the result' : 'Back';
+    $('sub-results').textContent = !st.result ? 'Copy for the AI'
       : $('step-results').classList.contains('stale') ? 'Out of date: create again' : 'Ready';
   }
   function counts() {
@@ -146,6 +149,7 @@
   }
 
   function openFile(file) {
+    cancelRun();
     go('open');
     showError('');
     if (file.size > SIZE_LIMIT) { showError(tooBig(file.size)); return; }
@@ -158,7 +162,7 @@
     }).catch(function (e) {
       if (e && e.message === 'NOGZIP') showError('This file is gzip-compressed and this browser cannot unpack it. Unpack it first, or open this page in a current version of Chrome, Edge or Firefox.');
       else showError('This file could not be read. ' + ((e && e.message) || ''));
-    }).then(function () { setBusy(''); });
+    }).then(function () { if (!st.running) setBusy(''); });
   }
 
   function loadText(text, name, size) {
@@ -193,7 +197,7 @@
     renderFilters();
     renderFields();
     renderRunButton();
-    go('fields');
+    run();
   }
 
   function single() { return st.parsed.format === 'json-object' && !st.records.label; }
@@ -202,7 +206,6 @@
     var p = st.parsed, n = p.docs.length;
     $('drop').hidden = true;
     $('fileinfo').hidden = false;
-    $('open-nav').hidden = false;
     $('how').hidden = true;
     document.querySelector('.demo').hidden = true;
     $('file-name').textContent = st.name;
@@ -239,7 +242,7 @@
     runReverse();
     showError('');
     revError('');
-    markStale();
+    if (st.running) run(); else markStale();
   }
 
   function openSessionFile(file, onError) {
@@ -247,7 +250,7 @@
       var o;
       try { o = JSON.parse(decode(buf)); } catch (e) { o = null; }
       if (!isSession(o)) {
-        onError('This is not a swap list from this page. Choose the JSON file you saved with "Download swap list (JSON)".');
+        onError('This is not a swap list from this page. Choose the JSON file you saved with "save the swap list".');
         return;
       }
       applySession(o, file.name);
@@ -459,16 +462,33 @@
     $('run-btn').textContent = 'Create pseudonymized copy' + (single() ? '' : ' of ' + count(st.records.items.length, 'record', 'records'));
   }
 
-  function setProgress(x) { $('progress-bar').style.width = Math.round(x * 100) + '%'; }
+  function setProgress(x) {
+    var pct = Math.round(x * 100) + '%';
+    $('progress-bar').style.width = pct;
+    if (st.running && st.step !== 'run') setBusy('Hiding names… ' + pct);
+  }
 
-  function run() {
-    if (st.running || !st.parsed) return;
-    st.running = true;
-    $('run-btn').disabled = true;
-    $('run-error').hidden = true;
-    $('progress').hidden = false;
-    $('run-status').textContent = 'Working…';
+  /* The settings step has its own progress bar. Everywhere else the line at the top of the page shows the progress. */
+  function showRunning(on) {
+    st.running = on;
+    ['run-btn', 'fields-run', 'stale-run'].forEach(function (id) { $(id).disabled = on; });
+    $('progress').hidden = !on;
+    $('run-status').textContent = on ? 'Working…' : '';
     setProgress(0);
+    if (!on) setBusy('');
+  }
+  function cancelRun() {
+    st.runId++;
+    if (st.running) showRunning(false);
+  }
+
+  /* Starting again while a run is going replaces that run, so the result always has the latest choices. */
+  function run() {
+    if (!st.parsed) return;
+    cancelRun();
+    var id = st.runId;
+    $('run-error').hidden = true;
+    showRunning(true);
 
     var parsed = st.parsed, docs = parsed.docs, n = docs.length;
     var opts = readOptions();
@@ -499,9 +519,10 @@
       setProgress(n ? 0.3 + 0.7 * i / n : 1);
       return i >= n;
     }
-    function loop() { return tick().then(function () { return slice() ? null : loop(); }); }
+    function loop() { return tick().then(function () { return id !== st.runId || slice() ? null : loop(); }); }
 
     loop().then(function () {
+      if (id !== st.runId) return;
       if (chunk) { parts.push(chunk); size += chunk.length; }
       if (n === 0) { parts = ['[]\n']; size = 3; }
       var ctx = eng.aiContext();
@@ -523,14 +544,11 @@
       renderResult();
       renderRevList();
     }).catch(function (e) {
-      $('run-error').hidden = false;
-      $('run-error').textContent = 'Something went wrong: ' + ((e && e.message) || e) + '. Nothing was saved. If the file is very large, try splitting it.';
-    }).then(function () {
-      st.running = false;
-      $('run-btn').disabled = false;
-      $('progress').hidden = true;
-      $('run-status').textContent = '';
-    });
+      if (id !== st.runId) return;
+      var msg = 'Something went wrong: ' + ((e && e.message) || e) + '. Nothing was saved. If the file is very large, try splitting it.';
+      if (st.step === 'run') { $('run-error').hidden = false; $('run-error').textContent = msg; }
+      else { go('open'); showError(msg); }
+    }).then(function () { if (id === st.runId) showRunning(false); });
   }
 
   /* ---------- step 4: results ---------- */
@@ -539,7 +557,7 @@
     st.result = null;
     $('step-results').classList.remove('stale');
     $('stale-note').hidden = true;
-    if (st.step === 'results') go('fields'); else updateRail();
+    if (st.step === 'results') go('open'); else updateRail();
   }
   function markStale() {
     if (!st.result) return;
@@ -552,6 +570,13 @@
     var n = el('div', 'note ' + cls);
     if (lead) n.appendChild(el('p', null, lead));
     return n;
+  }
+
+  function goButton(step, text) {
+    var b = el('button', 'linkbtn', text);
+    b.type = 'button';
+    b.setAttribute('data-goto', step);
+    return b;
   }
 
   function renderResult() {
@@ -572,10 +597,13 @@
 
     var check = $('check');
     check.textContent = '';
+    if (st.parsed.skipped) check.appendChild(note('warn', $('skip-note').textContent));
     if (!used && !eng.stats.removed) {
-      check.appendChild(note('warn', 'Nothing was swapped or removed, so the copy is the same as the original. Set the identifying fields to Swap in step 2.'));
+      var none = note('warn', 'Nothing was swapped or removed, so the copy may still hold real names. ');
+      none.firstChild.appendChild(goButton('fields', 'Set the identifying fields to Swap'));
+      check.appendChild(none);
     } else if (eng.leftovers.size) {
-      var warn = note('warn', count(eng.leftovers.size, 'field you set to Keep still contains', 'fields you set to Keep still contain') + ' values that were swapped elsewhere:');
+      var warn = note('warn', count(eng.leftovers.size, 'field that is kept as it is still contains', 'fields that are kept as they are still contain') + ' values that were swapped elsewhere:');
       var ul = el('ul');
       eng.leftovers.forEach(function (l) {
         var li = el('li');
@@ -592,7 +620,7 @@
       warn.appendChild(ul);
       check.appendChild(warn);
     } else {
-      check.appendChild(note('ok', 'Checked: none of the swapped values is left in the fields you set to Keep.'));
+      check.appendChild(note('ok', 'Checked: none of the swapped values is left in the fields that are kept as they are.'));
     }
 
     var looks = eng.lookalikes(), kp = eng.keptPublic(), ext = eng.keptExternal();
@@ -608,9 +636,11 @@
           (kp.userIps ? ' ' + count(kp.userIps, 'home address of your own users was', 'home addresses of your own users were') + ' swapped all the same.' : '')));
       }
       if (ext.length) {
-        ul2.appendChild(el('li', null, count(ext.length, 'domain name', 'domain names') + ' outside your organisation: ' +
+        var le = el('li', null, count(ext.length, 'domain name', 'domain names') + ' outside your organisation: ' +
           listWithMore(ext.map(function (x) { return x.value + ' (' + fmt(x.count) + ')'; }), 8) +
-          '. If one of them is yours, add it under "Your organisation" in the settings and create the copy again.'));
+          '. Is one of them yours? ');
+        le.appendChild(goButton('run', 'Add it to your domains'));
+        ul2.appendChild(le);
       }
       info.appendChild(ul2);
       check.appendChild(info);
@@ -626,12 +656,13 @@
       check.appendChild(cn);
     }
 
-    var est = $('token-est');
-    if (res.logText === null) {
-      $('copy-both').disabled = true;
-      est.textContent = 'The log is too large to copy. Download it instead.';
+    var est = $('token-est'), large = res.logText === null;
+    $('copy-both').hidden = large;
+    $('hero-dl').hidden = $('hero-ctx').hidden = !large;
+    $('h-results').textContent = large ? 'Ready to download' : 'Ready to paste';
+    if (large) {
+      est.textContent = 'The log is too large to copy. Attach the file instead.';
     } else {
-      $('copy-both').disabled = false;
       est.textContent = 'About ' + fmt(Math.round((res.ctx.text.length + res.logText.length) / 4)) + ' tokens, a rough count.';
     }
     $('ctx-pre').textContent = res.ctx.text;
@@ -882,11 +913,15 @@
     var b = e.target.closest ? e.target.closest('button[data-go]') : null;
     if (b && !b.disabled) go(b.getAttribute('data-go'));
   });
-  $('open-next').addEventListener('click', function () { go('fields'); });
-  $('fields-back').addEventListener('click', function () { go('open'); });
+  function backToResult() { go(st.result ? 'results' : 'open'); }
+  $('open-next').addEventListener('click', function () { go('results'); });
+  $('fields-back').addEventListener('click', backToResult);
+  $('fields-run').addEventListener('click', run);
   $('fields-next').addEventListener('click', function () { go('run'); });
-  $('run-back').addEventListener('click', function () { go('fields'); });
-  $('results-back').addEventListener('click', function () { go('run'); });
+  $('run-back').addEventListener('click', backToResult);
+  $('to-fields').addEventListener('click', function () { go('fields'); });
+  $('adjust-btn').addEventListener('click', function () { go('run'); });
+  $('stale-run').addEventListener('click', run);
   $('stale-go').addEventListener('click', function () { go('run'); });
   $('results-new').addEventListener('click', function () { go('open'); $('pick').click(); });
 
@@ -986,23 +1021,29 @@
   $('run-btn').addEventListener('click', run);
 
   $('check').addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('button[data-fix]') : null;
+    var b = e.target.closest ? e.target.closest('button[data-fix], button[data-goto]') : null;
     if (!b) return;
-    var path = b.getAttribute('data-fix');
-    if (setAction(path, 'clean')) {
-      var tr = rowFor(path);
-      if (tr) refreshRow(tr);
-      renderFilters();
-    }
+    if (b.hasAttribute('data-goto')) { go(b.getAttribute('data-goto')); return; }
+    if (!setAction(b.getAttribute('data-fix'), 'clean')) return;
+    var tr = rowFor(b.getAttribute('data-fix'));
+    if (tr) refreshRow(tr);
+    renderFilters();
     b.replaceWith(document.createTextNode('Set to Clean.'));
-    markStale();
+    run();
   });
 
-  $('dl-file').addEventListener('click', function () {
+  function saveLog() {
     if (!st.result) return;
     var n = baseName();
     download(st.result.blob, n.base + '.pseudonymized' + n.ext);
-  });
+  }
+  function saveList() {
+    if (!st.result) return;
+    download(new Blob([sessionJson()], { type: 'application/json' }), baseName().base + '.swap-list.json');
+  }
+  function copyContext() { if (st.result) copyText(st.result.ctx.text, this); }
+  $('dl-file').addEventListener('click', saveLog);
+  $('hero-dl').addEventListener('click', saveLog);
   $('dl-ctx').addEventListener('click', function () {
     if (!st.result) return;
     download(new Blob([st.result.ctx.text], { type: 'text/plain;charset=utf-8' }), baseName().base + '.ai-context.txt');
@@ -1011,12 +1052,11 @@
     if (!st.result) return;
     download(new Blob([Core.toCsv(st.result.mappings)], { type: 'text/csv' }), baseName().base + '.swap-list.csv');
   });
-  $('dl-json').addEventListener('click', function () {
-    if (!st.result) return;
-    download(new Blob([sessionJson()], { type: 'application/json' }), baseName().base + '.swap-list.json');
-  });
+  $('dl-json').addEventListener('click', saveList);
+  $('save-list').addEventListener('click', saveList);
   $('copy-both').addEventListener('click', function () { if (st.result && st.result.logText !== null) copyText(aiText(), this); });
-  $('copy-ctx').addEventListener('click', function () { if (st.result) copyText(st.result.ctx.text, this); });
+  $('copy-ctx').addEventListener('click', copyContext);
+  $('hero-ctx').addEventListener('click', copyContext);
 
   $('tab-list').addEventListener('click', function () { showTab('list'); });
   $('tab-diff').addEventListener('click', function () { showTab('diff'); });

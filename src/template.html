@@ -26,24 +26,24 @@
   <p class="offline"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8 3.5 4.3v5c0 4.1 2.7 7.4 6.5 8.9 3.8-1.5 6.5-4.8 6.5-8.9v-5L10 1.8Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m6.9 10 2.2 2.2 4-4.3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>Works offline. Your files never leave this browser.</span></p>
 </header>
 
-<div class="workspace" id="mode-anon" role="tabpanel" aria-labelledby="mode-btn-anon">
+<div class="workspace simple" id="mode-anon" role="tabpanel" aria-labelledby="mode-btn-anon">
   <aside class="rail" aria-label="Steps">
     <ol class="stepper">
       <li><button type="button" id="go-open" data-go="open"><span class="num">1</span><span class="lbl"><b>Open a log</b><small id="sub-open">JSON or a SIEM export</small></span></button></li>
       <li><button type="button" id="go-fields" data-go="fields" disabled><span class="num">2</span><span class="lbl"><b>Check the fields</b><small id="sub-fields">What happens to each field</small></span></button></li>
       <li><button type="button" id="go-run" data-go="run" disabled><span class="num">3</span><span class="lbl"><b>Settings</b><small id="sub-run">Your domains, IPs, AI</small></span></button></li>
-      <li><button type="button" id="go-results" data-go="results" disabled><span class="num">4</span><span class="lbl"><b>Download</b><small id="sub-results">Files and swap list</small></span></button></li>
+      <li><button type="button" id="go-results" data-go="results" disabled><span class="num">4</span><span class="lbl"><b>Result</b><small id="sub-results">Copy for the AI</small></span></button></li>
     </ol>
     <p class="rail-note">The same value always gets the same stand-in, so you can still follow a user or a computer across events.</p>
   </aside>
 
   <main class="stage">
+    <p class="busy" id="busy" role="status" hidden></p>
 
     <section class="step" id="step-open" aria-labelledby="h-open">
       <header class="step-head">
-        <p class="step-count">Step 1 of 4</p>
         <h1 id="h-open">Open a log</h1>
-        <p class="lead">Replace the names, computers and addresses in a SIEM log with stand-ins before you share it or paste it into an AI chat. Afterwards, put the real names back into the AI's answer.</p>
+        <p class="lead">Drop a SIEM log. Names, computers and addresses are replaced with stand-ins, and the copy is ready to paste into an AI chat.</p>
       </header>
 
       <figure class="demo surface" aria-label="Example of one log line before and after">
@@ -64,7 +64,6 @@
         <div><span class="name" id="file-name"></span><span class="facts" id="file-facts"></span></div>
         <button class="linkbtn" id="pick-again" type="button">Open another file</button>
       </div>
-      <p class="busy" id="busy" role="status" hidden></p>
       <div class="note bad" id="open-error" role="alert" hidden></div>
       <div class="note warn" id="skip-note" hidden></div>
       <div class="note ok" id="session-chip" hidden>
@@ -76,20 +75,20 @@
       </div>
 
       <ol class="how" id="how">
-        <li><b>Open a log.</b> It is read by this browser. Nothing is uploaded.</li>
-        <li><b>Check and create.</b> You get a pseudonymized copy, a context file for the AI and a private swap list.</li>
-        <li><b>Ask the AI, then restore.</b> Paste the AI's answer under "Put real names back" to see the real names again.</li>
+        <li><b>Drop the log.</b> The names are hidden right away. Nothing is uploaded.</li>
+        <li><b>Copy for AI chat.</b> One button copies the log and an explanation for the AI.</li>
+        <li><b>Put real names back.</b> Paste the AI's answer to see the real names again.</li>
       </ol>
 
       <div class="step-nav" id="open-nav" hidden>
         <span></span>
-        <button class="btn primary" id="open-next" type="button">Continue to the fields</button>
+        <button class="btn primary" id="open-next" type="button">Back to the result</button>
       </div>
     </section>
 
     <section class="step" id="step-fields" aria-labelledby="h-fields" hidden>
       <header class="step-head">
-        <p class="step-count">Step 2 of 4</p>
+        <p class="step-count">Adjust (optional)</p>
         <h1 id="h-fields">Check the fields</h1>
         <p class="lead" id="fields-lead">Each field got a first guess from its name and values. Check the guesses: you know your data better than this page does.</p>
       </header>
@@ -126,16 +125,19 @@
       </div>
       <p class="hint" id="nested-hint" hidden>A › in a field name means the field sits inside JSON text, like the message field of a Rapid7 export. That text is opened, handled field by field, and written back.</p>
       <div class="step-nav">
-        <button class="btn" id="fields-back" type="button">Back</button>
-        <button class="btn primary" id="fields-next" type="button">Continue to settings</button>
+        <button class="btn" id="fields-back" type="button">Back to the result</button>
+        <div class="file-act">
+          <button class="btn" id="fields-next" type="button">Settings</button>
+          <button class="btn primary" id="fields-run" type="button">Create again</button>
+        </div>
       </div>
     </section>
 
     <section class="step" id="step-run" aria-labelledby="h-run" hidden>
       <header class="step-head">
-        <p class="step-count">Step 3 of 4</p>
+        <p class="step-count">Adjust (optional)</p>
         <h1 id="h-run">Settings</h1>
-        <p class="lead">The defaults work for most logs. Add your organisation's domains so every name under them is hidden, also inside text and links.</p>
+        <p class="lead">The defaults work for most logs. Add your organisation's domains so every name under them is hidden, also inside text and links. You can also <button class="linkbtn" id="to-fields" type="button">check the fields one by one</button>.</p>
       </header>
       <div id="options">
         <div class="setting">
@@ -210,7 +212,7 @@
         </details>
       </div>
       <div class="runbar">
-        <button class="btn" id="run-back" type="button">Back</button>
+        <button class="btn" id="run-back" type="button">Back to the result</button>
         <div class="runbar-main">
           <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
           <span id="run-status" role="status"></span>
@@ -222,37 +224,47 @@
 
     <section class="step" id="step-results" aria-labelledby="h-results" hidden>
       <header class="step-head">
-        <p class="step-count">Step 4 of 4</p>
-        <h1 id="h-results">Your files are ready</h1>
+        <h1 id="h-results">Ready to paste</h1>
         <p class="lead" id="summary"></p>
       </header>
-      <div class="note warn" id="stale-note" hidden><p>You changed something. Create the copy again to bring these files up to date. <button class="linkbtn" id="stale-go" type="button">Go to settings</button></p></div>
+      <div class="note warn" id="stale-note" hidden><p>You changed something. Create the copy again to bring it up to date.</p><p><button class="btn small primary" id="stale-run" type="button">Create again</button> <button class="linkbtn" id="stale-go" type="button">Go to settings</button></p></div>
       <div id="check"></div>
-
-      <div class="files surface" id="files">
-        <div class="file-row">
-          <div><b>Pseudonymized log</b><p>The log with stand-ins. Share it or paste it into an AI chat after a quick look at "Before and after".</p></div>
-          <div class="file-act"><button class="btn primary" id="dl-file" type="button">Download</button></div>
-        </div>
-        <div class="file-row">
-          <div><b>Context for the AI</b><p>Tells the AI how to read the stand-ins. Paste it before the log.</p></div>
-          <div class="file-act"><button class="btn" id="copy-ctx" type="button">Copy</button><button class="btn" id="dl-ctx" type="button">Download</button></div>
-        </div>
-        <div class="file-row private">
-          <div><b>Swap list</b> <span class="tag">Keep private</span><p>Turns stand-ins back into real names. Load it next time to get the same stand-ins. Never send it with the log.</p></div>
-          <div class="file-act"><button class="btn" id="dl-json" type="button">Download JSON</button><button class="btn" id="dl-csv" type="button">CSV for Excel</button></div>
-        </div>
-      </div>
 
       <div class="ai-box surface" id="ai-box">
         <div>
-          <h2>Paste into an AI chat</h2>
-          <p>Copies the context and the log in one go. When the AI answers, open <button class="linkbtn" id="goto-rev" type="button">Put real names back</button> and paste the answer there.</p>
+          <h2>Paste into your AI chat</h2>
+          <p>Copies the log together with a short explanation for the AI. When the AI answers, open <button class="linkbtn" id="goto-rev" type="button">Put real names back</button> and paste the answer there.</p>
         </div>
         <div class="ai-act">
-          <button class="btn primary" id="copy-both" type="button">Copy context and log</button>
+          <button class="btn go" id="copy-both" type="button">Copy for AI chat</button>
+          <button class="btn go" id="hero-dl" type="button" hidden>Download pseudonymized log</button>
+          <button class="btn" id="hero-ctx" type="button" hidden>Copy context for the AI</button>
           <span class="hint" id="token-est"></span>
         </div>
+      </div>
+      <p class="hint keep-hint">Real names can be put back as long as this tab stays open. For later, <button class="linkbtn" id="save-list" type="button">save the swap list</button> and keep it private.</p>
+
+      <details class="more-files surface" id="more-files">
+        <summary>Download files</summary>
+        <div class="files" id="files">
+          <div class="file-row">
+            <div><b>Pseudonymized log</b><p>The log with stand-ins. Share it or paste it into an AI chat after a quick look at "Before and after".</p></div>
+            <div class="file-act"><button class="btn" id="dl-file" type="button">Download</button></div>
+          </div>
+          <div class="file-row">
+            <div><b>Context for the AI</b><p>Tells the AI how to read the stand-ins. Paste it before the log.</p></div>
+            <div class="file-act"><button class="btn" id="copy-ctx" type="button">Copy</button><button class="btn" id="dl-ctx" type="button">Download</button></div>
+          </div>
+          <div class="file-row private">
+            <div><b>Swap list</b> <span class="tag">Keep private</span><p>Turns stand-ins back into real names. Load it next time to get the same stand-ins. Never send it with the log.</p></div>
+            <div class="file-act"><button class="btn" id="dl-json" type="button">Download JSON</button><button class="btn" id="dl-csv" type="button">CSV for Excel</button></div>
+          </div>
+        </div>
+      </details>
+
+      <div class="adjust-line">
+        <p>Something missed, or hidden that should stay readable? <button class="linkbtn" id="adjust-btn" type="button">Adjust fields and settings</button></p>
+        <button class="btn" id="results-new" type="button">Open another log</button>
       </div>
 
       <div class="tabs" role="tablist">
@@ -288,10 +300,6 @@
       </div>
 
       <p class="limits">This page finds the values in the fields you set to Swap, your organisation's names, your extra words, and anything shaped like an address, a Windows account or a password. It cannot recognise a person's name or a street address written in plain sentences, so look through a few records before you share the file.</p>
-      <div class="step-nav">
-        <button class="btn" id="results-back" type="button">Back to settings</button>
-        <button class="btn" id="results-new" type="button">Open another log</button>
-      </div>
     </section>
   </main>
 </div>

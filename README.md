@@ -4,7 +4,7 @@ Replace the names, computers and addresses in SIEM logs with consistent stand-in
 
 Everything runs in your browser. It works offline, needs no install and collects no data.
 
-![Checking the fields of a Rapid7 InsightIDR export](docs/screenshot-fields.png)
+![A Rapid7 InsightIDR export, ready to paste into an AI chat](docs/screenshot-quick.png)
 
 ## Use it
 
@@ -15,22 +15,34 @@ The page is a single HTML file with no outside dependencies, so the downloaded c
 
 ## How it works
 
-1. **Open a log.** A JSON array, one JSON record per line, or a single export document from Rapid7 InsightIDR, Elastic, Wazuh, Microsoft Sentinel, AWS CloudTrail and others. Gzipped and UTF-16 files work too.
-2. **Check the fields.** Each field gets a first guess, which you can change:
-   - **Swap:** replace the value with a stand-in.
-   - **Clean:** keep the text, but replace the names, addresses and passwords found inside it.
-   - **Keep:** leave it as it is.
-   - **Remove:** delete the field.
-3. **Settings.** Add your organisation's domains and company names, pick how IP addresses look, and add descriptions for the AI.
-4. **Download.** You get three things:
-   - the pseudonymized log
-   - a context file that explains the stand-ins to the AI
-   - a private swap list
-5. **Put real names back.** Paste the AI's answer. Every stand-in from your swap list turns back into the real value, including inside queries you can run in your SIEM.
+1. **Drop a log.** The names are hidden right away, with no settings to choose.
+2. **Copy for AI chat.** One button copies the pseudonymized log, with a short explanation of the stand-ins for the AI. Paste it into the chat.
+3. **Put real names back.** Paste the AI's answer. Every stand-in turns back into the real value, including inside queries you can run in your SIEM.
+
+Before you paste, look through a few records under "Before and after". The field choices are automatic guesses.
+
+It reads a JSON array, one JSON record per line, or a single export document from Rapid7 InsightIDR, Elastic, Wazuh, Microsoft Sentinel, AWS CloudTrail and others. Gzipped and UTF-16 files work too.
+
+Real names can be put back as long as the tab stays open. To do it later, save the **swap list** and keep it private.
 
 The same value always gets the same stand-in, so you can still follow one user, computer or address across events. Load the swap list next time to get the same stand-ins again.
 
 ![Putting the real names back into an AI answer](docs/screenshot-restore.png)
+
+## Adjust (optional)
+
+The defaults work for most logs. If something was missed, or hidden that should stay readable, choose **Adjust fields and settings** on the result screen:
+
+- **Settings:** add your organisation's domains and company names, pick how IP addresses look, and add descriptions for the AI. Without your domains, every domain name is hidden, including an attacker's. With them, outside domains stay readable.
+- **Check the fields:** each field got a first guess, which you can change:
+  - **Swap:** replace the value with a stand-in.
+  - **Clean:** keep the text, but replace the names, addresses and passwords found inside it.
+  - **Keep:** leave it as it is.
+  - **Remove:** delete the field.
+
+Then create the copy again. Settings are not stored in the browser. The swap list holds them, so loading it next time brings them back.
+
+![Checking the fields of a Rapid7 InsightIDR export](docs/screenshot-fields.png)
 
 ## What gets replaced
 
@@ -100,8 +112,8 @@ The file is not minified. You can read every line of it in a text editor.
 ## For security teams that use AI on logs
 
 1. Use the downloaded file, or the online version on a device you trust.
-2. Add your organisation's and your client's domains under **Settings**, so every host name under them is hidden, also in URLs and text.
-3. Paste the **context** before the log. It tells the AI what the stand-ins mean, including role tags and your descriptions.
+2. For the best result, add your organisation's and your client's domains under **Adjust fields and settings**. Every host name under them is hidden, also in URLs and text, and outside domains stay readable.
+3. Use **Copy for AI chat**. It puts the **context** before the log, which tells the AI what the stand-ins mean, including role tags and your descriptions. If a log is too large to copy, attach the downloaded file and paste the context.
 4. Keep the swap list on your own system. Use **Put real names back** for the answer.
 
 ## Development
